@@ -15,7 +15,8 @@
 </head>
 <body data-mode="welcome">
 <video id="camera" autoplay muted playsinline hidden aria-label="Live rear camera"></video>
-<div id="stage" aria-label="Interactive 3D snowflakes and family memory carousel"></div>
+<div class="cozy-vignette" aria-hidden="true"></div>
+<div id="stage" aria-label="Interactive 3D snowflakes, fireplace, and family memory carousel"></div>
 
 <!-- Welcome cover -->
 <section id="welcome" class="welcome" aria-labelledby="welcome-title">
@@ -90,6 +91,7 @@
     <span id="mode-badge" class="mode-badge">3D WINTER KEEPSAKE</span>
   </div>
   <div class="hud-buttons">
+    <button id="btn-recenter" class="chip" type="button" title="Recenter tilt">Center</button>
     <button id="btn-mute" class="chip" type="button" aria-pressed="false">Sound on</button>
     <button id="btn-exit" class="chip" type="button">Exit</button>
   </div>

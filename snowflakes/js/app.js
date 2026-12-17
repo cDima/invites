@@ -104,9 +104,12 @@ function stopCamera() {
 }
 
 function attachMotionSensors() {
+  if (attachMotionSensors._attached) return;
   const attach = () => {
+    if (attachMotionSensors._attached) return;
+    attachMotionSensors._attached = true;
     window.addEventListener('deviceorientation', (e) => {
-      if (engine && mode !== 'tracked') engine.setGyro(e.beta, e.gamma);
+      if (engine && mode !== 'tracked') engine.setGyro(e.alpha, e.beta, e.gamma);
     });
     window.addEventListener('devicemotion', (e) => {
       const acc = e.accelerationIncludingGravity;
@@ -201,16 +204,19 @@ async function launch(desiredMode) {
     $('welcome-loading').hidden = true;
 
     if (cameraReady) {
+      // Immediately bloom the cozy magic right into their room — zero blocking reticle overlay!
       mode = 'camera';
       document.body.dataset.mode = 'camera';
       engine.setMode('camera');
-      $('scan-guide').hidden = false;
-      $('mode-badge').textContent = 'LIVE AR · POINT AT CARD';
-      setStatus('Point at the 5×7 snowflake card — or tap "Place in Air" below');
+      engine.startBloom();
+      audio.playBloom();
+      $('scan-guide').hidden = true;
+      $('mode-badge').textContent = 'LIVE AR · COZY ROOM';
+      setStatus('Tilt gently to look around · Point at the 5×7 card anytime to anchor', 5200);
 
+      // Quietly track the 5x7 card in the background if pointed at it
       trackerAbort = new AbortController();
       const signal = trackerAbort.signal;
-      let hasBloomed = false;
 
       import('./tracking.js')
         .then(({ startCardTracking }) =>
@@ -218,11 +224,8 @@ async function launch(desiredMode) {
             signal,
             onStatus: (st) => {
               if (st === 'tracked') {
-                $('scan-guide').hidden = true;
-                $('mode-badge').textContent = 'CARD TRACKED · LIVE AR';
-                setStatus('Snowflakes lifted off the card · Tap any photo or crystal', 4200);
-              } else if (st === 'lost' && hasBloomed) {
-                setStatus('Point back at the card to re-lock tracking', 3000);
+                $('mode-badge').textContent = 'CARD ANCHORED · LIVE AR';
+                setStatus('Anchored to your 5×7 snowflake card!', 3500);
               }
             },
             onPose: (matrix, dims) => {
@@ -230,11 +233,6 @@ async function launch(desiredMode) {
               mode = 'tracked';
               document.body.dataset.mode = 'tracked';
               engine.applyCardPose(matrix, dims);
-              if (!hasBloomed) {
-                hasBloomed = true;
-                engine.startBloom();
-                audio.playBloom();
-              }
             },
           })
         )
@@ -242,7 +240,7 @@ async function launch(desiredMode) {
           if (signal.aborted) handle.stop();
           else tracker = handle;
         })
-        .catch(() => floatInCamera());
+        .catch(() => {});
     } else {
       mode = 'virtual';
       document.body.dataset.mode = 'virtual';
@@ -250,11 +248,11 @@ async function launch(desiredMode) {
       engine.startBloom();
       audio.playBloom();
       $('scan-guide').hidden = true;
-      $('mode-badge').textContent = '3D WINTER KEEPSAKE';
+      $('mode-badge').textContent = 'COZY 3D CELEBRATION';
       setStatus(
         desiredMode === 'camera'
-          ? 'Camera unavailable — enjoying the full 3D travel keepsake'
-          : 'Drag to sweep the cascade · Tap sky for fireworks, tap photos to zoom',
+          ? 'Camera unavailable — enjoying the cozy 3D celebration'
+          : 'Tap sky for fireworks · Drag to glide through our travels',
         4800
       );
     }
@@ -332,6 +330,10 @@ $('btn-mute').addEventListener('click', (e) => {
   const muted = audio.toggleMute();
   e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on';
   e.currentTarget.setAttribute('aria-pressed', String(muted));
+});
+$('btn-recenter')?.addEventListener('click', () => {
+  engine?.recenterGyro();
+  setStatus('View recentered', 2000);
 });
 $('btn-exit').addEventListener('click', exitToWelcome);
 

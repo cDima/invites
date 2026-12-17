@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
 const PALETTES = [
-  [new THREE.Color(0xfff1c1), new THREE.Color(0xf6be58), new THREE.Color(0xff9234)], // Champagne Gold Willow
-  [new THREE.Color(0xffffff), new THREE.Color(0x9ed8ff), new THREE.Color(0x4c9eff)], // Ice Diamond Burst
-  [new THREE.Color(0xffe9f2), new THREE.Color(0xff98b8), new THREE.Color(0xf6c975)], // Rose Champagne
-  [new THREE.Color(0xfff6d1), new THREE.Color(0xa6e8ff), new THREE.Color(0xffc966)], // New Year Starlight
+  [new THREE.Color(0xfff6d1), new THREE.Color(0xffc14d), new THREE.Color(0xff6b2b)], // Warm Champagne & Hearth Gold
+  [new THREE.Color(0xffffff), new THREE.Color(0x5ae8ff), new THREE.Color(0x2d8cff)], // Electric Neon Ice Cyan
+  [new THREE.Color(0xfff0fa), new THREE.Color(0xff5ec4), new THREE.Color(0xff9e6d)], // Neon Rose & Coral Spark
+  [new THREE.Color(0xf6eeff), new THREE.Color(0xc27bff), new THREE.Color(0x63e8ff)], // Peaceful Aurora Lavender
+  [new THREE.Color(0xeffff8), new THREE.Color(0x66ffcc), new THREE.Color(0xffd466)], // Northern Lights Mint-Gold
 ];
 
 // Pooled GPU-rendered New Year 2027 Fireworks + Golden Crown Sparklers (zero per-frame allocations)
@@ -208,22 +209,22 @@ export class NewYearFireworks {
     });
   }
 
-  // Immediate firework shell burst (chrysanthemum + inner ring + trailing willow sparks)
+  // Immediate firework shell burst (chrysanthemum + neon inner ring + trailing willow sparks)
   burstAt(x, y, z, palette = null) {
     const pal = palette || PALETTES[Math.floor(Math.random() * PALETTES.length)];
-    const shellCount = 72;
-    const isRing = Math.random() < 0.38;
+    const shellCount = 92;
+    const isRing = Math.random() < 0.45;
 
     // Bright flash core
-    this.spawnParticle(x, y, z, 0, 0, 0, pal[0], 0.28, 74, 2.5, 0);
+    this.spawnParticle(x, y, z, 0, 0, 0, pal[0], 0.32, 86, 2.5, 0);
 
     for (let i = 0; i < shellCount; i++) {
       let dx, dy, dz;
-      if (isRing && i < 36) {
-        const a = (i / 36) * Math.PI * 2;
+      if (isRing && i < 42) {
+        const a = (i / 42) * Math.PI * 2;
         dx = Math.cos(a);
         dy = Math.sin(a);
-        dz = (Math.random() - 0.5) * 0.22;
+        dz = (Math.random() - 0.5) * 0.24;
       } else {
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.acos(2 * Math.random() - 1);
@@ -232,40 +233,40 @@ export class NewYearFireworks {
         dz = Math.sin(phi) * Math.sin(theta);
       }
 
-      const speed = (i < 24 ? 0.58 : 1.05) + Math.random() * 0.55;
+      const speed = (i < 30 ? 0.62 : 1.15) + Math.random() * 0.62;
       const c = pal[i % pal.length];
-      const life = 1.15 + Math.random() * 0.75;
-      const size = 22 + Math.random() * 18;
+      const life = 1.35 + Math.random() * 0.85;
+      const size = 25 + Math.random() * 20;
       this.spawnParticle(
         x,
         y,
         z,
         dx * speed,
-        dy * speed + 0.14,
+        dy * speed + 0.16,
         dz * speed,
         c,
         life,
         size,
-        1.55 + Math.random() * 0.4,
-        0.5 + Math.random() * 0.5
+        1.48 + Math.random() * 0.4,
+        0.55 + Math.random() * 0.45
       );
     }
 
     // Secondary golden willow glitter tails
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < 26; j++) {
       const a = Math.random() * Math.PI * 2;
-      const speed = 0.25 + Math.random() * 0.45;
+      const speed = 0.28 + Math.random() * 0.5;
       this.spawnParticle(
         x,
         y,
         z,
         Math.cos(a) * speed,
-        0.15 + Math.random() * 0.35,
+        0.16 + Math.random() * 0.4,
         Math.sin(a) * speed,
         pal[0],
-        1.65 + Math.random() * 0.5,
-        16,
-        1.2,
+        1.85 + Math.random() * 0.55,
+        19,
+        1.15,
         1.0
       );
     }
