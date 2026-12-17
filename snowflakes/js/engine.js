@@ -94,16 +94,112 @@ function getSoftHaloTexture() {
   return cachedHaloTexture;
 }
 
-function makePolaroidCard(image, item) {
-  const isLandscape = image.width > image.height * 1.08;
-  const cardW = isLandscape ? 0.5 : 0.4;
-  const cardH = isLandscape ? 0.43 : 0.5;
+// Shared glossy glass specular reflection sweep shader (makes floating photos gleam like polished glass!)
+function createGlossSheenMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPhase: { value: 0 },
+      uHighlight: { value: 0.5 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform float uPhase;
+      uniform float uHighlight;
 
-  const cw = isLandscape ? 820 : 660;
-  const ch = isLandscape ? 710 : 830;
-  const padX = 32;
-  const padTop = 32;
-  const padBottom = 112;
+      void main() {
+        // Soft sweeping diagonal glass reflection catching warm firelight & cool neon aurora
+        float sweep = sin(uTime * 0.65 + uPhase) * 0.72 + 0.5;
+        float diag = (vUv.x * 0.78 + vUv.y * 0.52);
+        float band1 = exp(-pow((diag - sweep) * 7.5, 2.0)) * 0.36;
+        float band2 = exp(-pow((diag - (sweep - 0.14)) * 16.0, 2.0)) * 0.18;
+
+        // Subtle crisp glossy glass edge rim
+        float edgeX = smoothstep(0.42, 0.5, abs(vUv.x - 0.5));
+        float edgeY = smoothstep(0.42, 0.5, abs(vUv.y - 0.5));
+        float rim = max(edgeX, edgeY) * 0.16;
+
+        // Frosty sparkling corners near top where snow piles up
+        float topFrost = smoothstep(0.76, 1.0, vUv.y) * 0.18;
+
+        vec3 warmSpec = vec3(1.0, 0.94, 0.84);
+        vec3 neonSpec = vec3(0.78, 0.94, 1.0);
+        vec3 col = mix(warmSpec, neonSpec, vUv.y * 0.55);
+
+        float alpha = (band1 + band2 + rim + topFrost) * (0.55 + uHighlight * 0.65);
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.45));
+      }
+    `,
+  });
+}
+
+// Sculpted 3D soft powdery snowcap that piles gently along the top ridge of every Polaroid!
+function createPhotoSnowCap(cardW, cardH, thickness, snowMat, sparkleMat) {
+  const capGroup = new THREE.Group();
+  capGroup.position.set(0, cardH / 2 + 0.002, 0);
+
+  // Soft pillowy snow mounds spanning the full top edge (organic uneven drift silhouette!)
+  const puffs = [
+    { x: -0.44, r: 0.044, sy: 0.58, y: -0.006 },
+    { x: -0.32, r: 0.056, sy: 0.74, y: 0.002 },
+    { x: -0.18, r: 0.062, sy: 0.82, y: 0.006 },
+    { x: -0.04, r: 0.054, sy: 0.7,  y: 0.002 },
+    { x:  0.10, r: 0.065, sy: 0.86, y: 0.007 },
+    { x:  0.24, r: 0.058, sy: 0.76, y: 0.003 },
+    { x:  0.37, r: 0.05,  sy: 0.66, y: -0.002 },
+    { x:  0.46, r: 0.038, sy: 0.54, y: -0.008 },
+  ];
+
+  const puffGeo = new THREE.SphereGeometry(1, 12, 10);
+  puffs.forEach((p) => {
+    const m = new THREE.Mesh(puffGeo, snowMat);
+    m.position.set(p.x * cardW, p.y, 0.004);
+    m.scale.set(p.r * (cardW / 0.52), p.r * p.sy, thickness * 1.45);
+    capGroup.add(m);
+  });
+
+  // Two cute tiny overhanging snow drips draping down the front top corners
+  for (const side of [-1, 1]) {
+    const drip = new THREE.Mesh(puffGeo, snowMat);
+    drip.position.set(side * cardW * 0.44, -0.022, thickness * 0.65);
+    drip.scale.set(0.026, 0.032, 0.016);
+    capGroup.add(drip);
+  }
+
+  // Tiny glittering ice-crystal sparkles perched in the fresh snow drift
+  const crystalGeo = new THREE.OctahedronGeometry(0.011, 0);
+  [-0.28, 0.04, 0.29].forEach((fx, i) => {
+    const sp = new THREE.Mesh(crystalGeo, sparkleMat);
+    sp.position.set(fx * cardW, 0.028 + (i % 2) * 0.008, thickness * 0.85);
+    sp.rotation.set(i, i * 0.7, 0.4);
+    capGroup.add(sp);
+  });
+
+  return capGroup;
+}
+
+function makePolaroidCard(image, item, snowMat, sparkleMat) {
+  const isLandscape = image.width > image.height * 1.08;
+  // Generous, big, bold floating keepsake dimensions!
+  const cardW = isLandscape ? 0.69 : 0.56;
+  const cardH = isLandscape ? 0.59 : 0.70;
+
+  const cw = isLandscape ? 880 : 720;
+  const ch = isLandscape ? 752 : 900;
+  const padX = 34;
+  const padTop = 34;
+  const padBottom = 118;
   const photoW = cw - padX * 2;
   const photoH = ch - padTop - padBottom;
 
@@ -112,14 +208,16 @@ function makePolaroidCard(image, item) {
   canvas.height = ch;
   const ctx = canvas.getContext('2d');
 
+  // Glossy warm pearl-cream Polaroid paper
   const bg = ctx.createLinearGradient(0, 0, cw, ch);
-  bg.addColorStop(0, '#fdf9f0');
-  bg.addColorStop(1, '#efe6d5');
+  bg.addColorStop(0, '#fffdf8');
+  bg.addColorStop(0.55, '#f8f2e6');
+  bg.addColorStop(1, '#ece2cf');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, cw, ch);
 
-  ctx.strokeStyle = 'rgba(222, 174, 86, 0.78)';
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(228, 182, 92, 0.84)';
+  ctx.lineWidth = 7;
   ctx.strokeRect(8, 8, cw - 16, ch - 16);
 
   const imgRatio = image.width / image.height;
@@ -137,20 +235,33 @@ function makePolaroidCard(image, item) {
   ctx.rect(padX, padTop, photoW, photoH);
   ctx.clip();
   ctx.drawImage(image, sx, sy, sw, sh, padX, padTop, photoW, photoH);
+
+  // Subtle snowy frost dusting along the very top corners of the glossy print!
+  const frostL = ctx.createRadialGradient(padX + 20, padTop + 10, 4, padX + 20, padTop + 10, 120);
+  frostL.addColorStop(0, 'rgba(244, 250, 255, 0.55)');
+  frostL.addColorStop(1, 'rgba(244, 250, 255, 0)');
+  ctx.fillStyle = frostL;
+  ctx.fillRect(padX, padTop, 160, 130);
+
+  const frostR = ctx.createRadialGradient(padX + photoW - 20, padTop + 10, 4, padX + photoW - 20, padTop + 10, 130);
+  frostR.addColorStop(0, 'rgba(244, 250, 255, 0.5)');
+  frostR.addColorStop(1, 'rgba(244, 250, 255, 0)');
+  ctx.fillStyle = frostR;
+  ctx.fillRect(padX + photoW - 170, padTop, 170, 130);
   ctx.restore();
 
-  ctx.strokeStyle = 'rgba(14, 28, 48, 0.14)';
+  ctx.strokeStyle = 'rgba(14, 28, 48, 0.16)';
   ctx.lineWidth = 2;
   ctx.strokeRect(padX, padTop, photoW, photoH);
 
   ctx.fillStyle = '#152842';
-  ctx.font = 'italic 400 35px WinterSerif, Georgia, serif';
+  ctx.font = 'italic 400 38px WinterSerif, Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(item.location, cw / 2, ch - padBottom * 0.58);
 
   ctx.fillStyle = '#8b6a30';
-  ctx.font = '600 17px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
   if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
   ctx.fillText(item.title.toUpperCase(), cw / 2, ch - padBottom * 0.23);
 
@@ -179,23 +290,30 @@ function makePolaroidCard(image, item) {
   backTex.colorSpace = THREE.SRGBColorSpace;
 
   const group = new THREE.Group();
-  const thickness = 0.014;
-  const edgeMat = new THREE.MeshStandardMaterial({
-    color: 0xf1c76e,
+  const thickness = 0.018;
+  const edgeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf4cc74,
     emissive: 0x6b3e0d,
     emissiveIntensity: 0.35,
-    metalness: 0.72,
-    roughness: 0.25,
+    metalness: 0.78,
+    roughness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
   });
-  const frontMat = new THREE.MeshStandardMaterial({
+  // High-gloss clearcoat photo print surface!
+  const frontMat = new THREE.MeshPhysicalMaterial({
     map: frontTex,
-    roughness: 0.34,
-    metalness: 0.04,
+    roughness: 0.14,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    reflectivity: 1.0,
   });
-  const backMat = new THREE.MeshStandardMaterial({
+  const backMat = new THREE.MeshPhysicalMaterial({
     map: backTex,
-    roughness: 0.45,
-    metalness: 0.2,
+    roughness: 0.25,
+    metalness: 0.24,
+    clearcoat: 0.85,
   });
 
   const mesh = new THREE.Mesh(
@@ -204,8 +322,18 @@ function makePolaroidCard(image, item) {
   );
   group.add(mesh);
 
+  // Live animated glossy glass sheen layer sitting just in front of the print
+  const sheenMat = createGlossSheenMaterial();
+  const sheenMesh = new THREE.Mesh(new THREE.PlaneGeometry(cardW * 0.98, cardH * 0.98), sheenMat);
+  sheenMesh.position.z = thickness * 0.5 + 0.0018;
+  group.add(sheenMesh);
+
+  // Sculpted 3D snowcap piling up on the top edge of the Polaroid!
+  const snowCap = createPhotoSnowCap(cardW, cardH, thickness, snowMat, sparkleMat);
+  group.add(snowCap);
+
   const glowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(cardW * 1.48, cardH * 1.48),
+    new THREE.PlaneGeometry(cardW * 1.44, cardH * 1.44),
     new THREE.MeshBasicMaterial({
       map: getSoftHaloTexture(),
       transparent: true,
@@ -218,7 +346,7 @@ function makePolaroidCard(image, item) {
   glowMesh.position.z = -thickness * 0.9;
   group.add(glowMesh);
 
-  return { group, hitMesh: mesh, glowMesh, frontTex, backTex };
+  return { group, hitMesh: mesh, glowMesh, sheenMat, snowCap, frontTex, backTex };
 }
 
 function makeEngravedBaseHalo() {
@@ -383,6 +511,17 @@ export class SnowflakeEngine {
       metalness: 0.86,
       roughness: 0.18,
     });
+    // Fresh fluffy crystalline snow material for piling snowcaps on every Polaroid
+    this.snowPileMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0xf6fbff,
+      emissive: 0x4876a8,
+      emissiveIntensity: 0.28,
+      roughness: 0.32,
+      metalness: 0.04,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.18,
+    });
+    this.snowAccumulation = 0.42; // starts with a fresh dusting and piles up softly over time & during flurries!
 
     this.texturesToDispose = [];
     this.updateVirtualCamera();
@@ -395,6 +534,9 @@ export class SnowflakeEngine {
 
     const dom = this.renderer.domElement;
     let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
     let lastX = 0;
     let lastY = 0;
     let moved = 0;
@@ -402,8 +544,9 @@ export class SnowflakeEngine {
     this._onPointerDown = (e) => {
       if (e.button && e.button !== 0) return;
       dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      startX = lastX = e.clientX;
+      startY = lastY = e.clientY;
+      startTime = performance.now();
       moved = 0;
       this.targetCascadeOffset = null;
     };
@@ -416,21 +559,31 @@ export class SnowflakeEngine {
       lastY = e.clientY;
       moved += Math.hypot(dx, dy);
 
-      // Drag smoothly sweeps the flowing photo river & gently tilts the cozy scene
-      const flow = dx * 0.0009 + dy * 0.0006;
+      // Smooth responsive swiping across the glossy floating photos!
+      const flow = dx * 0.00115 + dy * 0.0005;
       this.cascadeOffset += flow;
-      this.cascadeVelocity = flow * 0.72;
+      this.cascadeVelocity = flow * 0.78;
       this.orbitAngle += dx * 0.0045;
       this.orbitVelocity = dx * 0.0036;
       if (this.mode !== 'tracked') {
-        this.userPitch = THREE.MathUtils.clamp(this.userPitch + dy * 0.0022, -0.22, 0.28);
+        this.userPitch = THREE.MathUtils.clamp(this.userPitch + dy * 0.002, -0.22, 0.28);
       }
     };
 
     this._onPointerUp = (e) => {
       if (!dragging) return;
       dragging = false;
-      if (moved < 10) this.handleTap(e.clientX, e.clientY);
+      const elapsedMs = performance.now() - startTime;
+      const totalDx = e.clientX - startX;
+      const totalDy = e.clientY - startY;
+
+      if (moved < 10) {
+        this.handleTap(e.clientX, e.clientY);
+      } else if (elapsedMs < 360 && Math.abs(totalDx) > 36 && Math.abs(totalDx) > Math.abs(totalDy) * 1.2) {
+        // Crisp horizontal thumb swipe -> snap smoothly to the next/previous photo right in front!
+        const dir = totalDx > 0 ? 1 : -1;
+        this.swipeStepPhoto(dir);
+      }
     };
 
     dom.addEventListener('pointerdown', this._onPointerDown);
@@ -545,7 +698,8 @@ export class SnowflakeEngine {
 
     CONFIG.photos.forEach((item, index) => {
       if (!imageMap.has(item.id)) return;
-      const card = makePolaroidCard(imageMap.get(item.id), item);
+      const card = makePolaroidCard(imageMap.get(item.id), item, this.snowPileMaterial, this.iceMaterial);
+      card.sheenMat.uniforms.uPhase.value = index * 1.37;
       card.hitMesh.userData.photoIndex = index;
       card.hitMesh.userData.item = item;
       this.hitTargets.push(card.hitMesh);
@@ -556,6 +710,8 @@ export class SnowflakeEngine {
         index,
         group: card.group,
         glowMesh: card.glowMesh,
+        sheenMat: card.sheenMat,
+        snowCap: card.snowCap,
         phase: index * 1.13,
       });
     });
@@ -743,6 +899,20 @@ export class SnowflakeEngine {
     this.flurryEnergy = 1.0;
     this.orbitVelocity += 0.04;
     this.cascadeVelocity += 0.008;
+    // Snow flurries pile fresh sparkly snow onto every floating photo!
+    this.snowAccumulation = Math.min(1.25, this.snowAccumulation + 0.24);
+  }
+
+  swipeStepPhoto(stepDir = 1) {
+    const total = this.photoNodes.length;
+    if (!total) return;
+    // Advance smoothly by one full photo slot into the center-stage spotlight
+    const step = (1 / total) * stepDir;
+    const base = this.targetCascadeOffset ?? this.cascadeOffset;
+    // Snap cleanly to the nearest slot + step so the next photo centers squarely in front
+    const slotCenter = Math.round((base - 0.5) * total) / total + 0.5;
+    this.targetCascadeOffset = slotCenter + step;
+    this.cascadeVelocity = 0;
   }
 
   focusPhotoByIndex(index) {
@@ -855,9 +1025,14 @@ export class SnowflakeEngine {
       this.baseHalo.mesh.material.opacity = 0.25 + lift * 0.52 + Math.sin(this.elapsed * 2.4) * 0.06;
     }
 
+    // Softly pile snow onto the tops of the floating photos as snow falls!
+    if (!this.paused) {
+      this.snowAccumulation = Math.min(1.18, this.snowAccumulation + safeDt * (0.018 + this.flurryEnergy * 0.14));
+    }
+
     // 2. SKY TIER: Unobstructed animated neon "Happy New Year!" + extruded gold 2027 + Sadakov Family
     if (this.crownGroup) {
-      this.crownGroup.position.set(0, THREE.MathUtils.lerp(0.25, 1.08, crownBloom) + Math.sin(this.elapsed * 1.1) * 0.02, 0);
+      this.crownGroup.position.set(0, THREE.MathUtils.lerp(0.25, 1.18, crownBloom) + Math.sin(this.elapsed * 1.1) * 0.02, 0);
       this.crownGroup.scale.setScalar(Math.max(0.001, crownBloom));
       this.crownGroup.rotation.y = Math.sin(this.elapsed * 0.45) * 0.09;
       if (this.yearMesh) this.yearMesh.rotation.y = Math.sin(this.elapsed * 0.85) * 0.08;
@@ -869,41 +1044,55 @@ export class SnowflakeEngine {
       this.orbitRing.material.opacity = 0.42 * orbitBloom;
     }
 
-    // 3. COHERENT MIDDLE MEMORY RIVER: Photos cascade peacefully from upper-mid (+0.38) down to (-0.34),
-    // staying strictly BELOW the neon Happy New Year 2027 crown so text is NEVER obstructed!
+    // 3. COHERENT MIDDLE MEMORY RIVER: Big glossy snow-capped Polaroids floating weightlessly
+    // cleanly BELOW the neon Happy New Year 2027 crown!
     const photoTotal = Math.max(1, this.photoNodes.length);
     this.photoNodes.forEach((node) => {
       const rawU = node.index / photoTotal + this.cascadeOffset;
       const u = ((rawU % 1) + 1) % 1;
 
-      const enterEnv = THREE.MathUtils.smoothstep(u, 0.0, 0.12);
-      const exitEnv = 1 - THREE.MathUtils.smoothstep(u, 0.88, 1.0);
+      const enterEnv = THREE.MathUtils.smoothstep(u, 0.0, 0.11);
+      const exitEnv = 1 - THREE.MathUtils.smoothstep(u, 0.89, 1.0);
       const env = enterEnv * exitEnv;
 
-      // Graceful 1.5-turn ribbon descending cleanly in front of the cozy hearth,
-      // anchored so u = 0.5 lands directly front-center (angle = 0) at eye level!
-      const helixAngle = (u - 0.5) * Math.PI * 3.0;
-      const radius = (1.12 + 0.42 * Math.sin(u * Math.PI)) * orbitBloom;
-      const verticalY = THREE.MathUtils.lerp(0.38, -0.34, u);
-      const gentleWave = Math.sin(this.elapsed * 1.25 + node.phase) * 0.045 * orbitBloom;
+      // Wide airy floating path so bigger Polaroids breathe cleanly without crowding
+      const helixAngle = (u - 0.5) * Math.PI * 2.85;
+      const radius = (1.32 + 0.44 * Math.sin(u * Math.PI)) * orbitBloom;
+      const verticalY = THREE.MathUtils.lerp(0.32, -0.34, u);
+      // Dreamy buoyant floating bobbing in warm air
+      const floatY = Math.sin(this.elapsed * 1.35 + node.phase) * 0.075 * orbitBloom;
+      const floatZ = Math.cos(this.elapsed * 0.95 + node.phase * 1.3) * 0.055 * orbitBloom;
 
       const x = Math.sin(helixAngle) * radius;
-      const z = Math.cos(helixAngle) * radius;
-      const y = THREE.MathUtils.lerp(-0.4, verticalY + gentleWave, orbitBloom);
+      const z = Math.cos(helixAngle) * radius + floatZ;
+      const y = THREE.MathUtils.lerp(-0.4, verticalY + floatY, orbitBloom);
 
       node.group.position.set(x, y, z);
 
       const frontness = (Math.cos(helixAngle) + 1) * 0.5;
-      const spotlight = Math.exp(-Math.pow((u - 0.5) * 4.0, 2));
-      const s = Math.max(0.001, orbitBloom * env * (0.68 + frontness * 0.26 + spotlight * 0.16));
+      const spotlight = Math.exp(-Math.pow((u - 0.5) * 3.8, 2));
+      const s = Math.max(0.001, orbitBloom * env * (0.76 + frontness * 0.28 + spotlight * 0.18));
       node.group.scale.setScalar(s);
 
-      // Smooth readable forward-facing swoop with subtle wing-bank
-      node.group.rotation.y = Math.sin(helixAngle) * 0.38;
-      node.group.rotation.z = -Math.cos(helixAngle) * 0.048 + Math.sin(this.elapsed * 0.95 + node.phase) * 0.03;
-      node.group.rotation.x = Math.cos(this.elapsed * 0.8 + node.phase) * 0.025;
+      // Weightless buoyant float tilt + soft readable front presentation
+      node.group.rotation.y = Math.sin(helixAngle) * 0.34 + Math.sin(this.elapsed * 0.7 + node.phase) * 0.07;
+      node.group.rotation.z = -Math.cos(helixAngle) * 0.042 + Math.sin(this.elapsed * 1.05 + node.phase) * 0.055;
+      node.group.rotation.x = Math.cos(this.elapsed * 0.88 + node.phase) * 0.055;
+
+      // Live glossy specular sweep reflection
+      if (node.sheenMat) {
+        node.sheenMat.uniforms.uTime.value = this.elapsed;
+        node.sheenMat.uniforms.uHighlight.value = frontness * 0.7 + spotlight * 0.5;
+      }
+
+      // Softly growing 3D snowcap piled along the top ridge of every photo!
+      if (node.snowCap) {
+        const pile = Math.min(1.25, this.snowAccumulation * (0.85 + 0.25 * Math.sin(node.phase)));
+        node.snowCap.scale.set(1, Math.max(0.25, pile), 1);
+      }
+
       if (node.glowMesh) {
-        node.glowMesh.material.opacity = env * (0.14 + frontness * 0.24 + spotlight * 0.2);
+        node.glowMesh.material.opacity = env * (0.16 + frontness * 0.26 + spotlight * 0.22);
       }
     });
 
@@ -968,8 +1157,10 @@ export class SnowflakeEngine {
     this.neonGreeting?.dispose();
     this.sparkBurst?.dispose();
     this.texturesToDispose.forEach((t) => t?.dispose());
+    this.photoNodes.forEach((n) => n.sheenMat?.dispose());
     this.iceMaterial.dispose();
     this.goldMaterial.dispose();
+    this.snowPileMaterial.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

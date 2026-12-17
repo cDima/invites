@@ -491,13 +491,15 @@ button.secondary:hover{border-color:var(--gold);background:rgba(255,255,255,.12)
 
 .sheet-card{
   position:relative;
-  width:min(92vw, 400px);
+  width:min(94vw, 430px);
   background:linear-gradient(180deg, #10233d 0%, #0b1a2e 100%);
-  border:1px solid rgba(232, 199, 131, .42);
+  border:1px solid rgba(232, 199, 131, .46);
   border-radius:20px;
   padding:16px 16px 18px;
-  box-shadow:0 28px 80px rgba(0,0,0,.6);
+  box-shadow:0 28px 80px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.18);
   text-align:center;
+  touch-action:none;
+  user-select:none;
 }
 .sheet-close{
   position:absolute;
@@ -513,18 +515,27 @@ button.secondary:hover{border-color:var(--gold);background:rgba(255,255,255,.12)
   z-index:2;
 }
 .sheet-frame{
-  background:#f7f2e8;
-  padding:8px 8px 12px;
-  border-radius:8px;
-  box-shadow:0 10px 26px rgba(0,0,0,.35);
+  position:relative;
+  background:linear-gradient(155deg, #fffdf8 0%, #f1e8d8 100%);
+  padding:9px 9px 13px;
+  border-radius:10px;
+  box-shadow:0 12px 30px rgba(0,0,0,.38);
+  overflow:hidden;
+}
+.sheet-frame::after{
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(125deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,0) 68%, rgba(190,232,255,.16) 100%);
 }
 .sheet-frame img{
   display:block;
   width:100%;
-  max-height:54vh;
+  max-height:58vh;
   object-fit:contain;
   background:#0c1c31;
-  border-radius:3px;
+  border-radius:4px;
 }
 .sheet-meta{
   padding:14px 6px 10px;

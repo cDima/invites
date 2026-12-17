@@ -212,7 +212,7 @@ async function launch(desiredMode) {
       audio.playBloom();
       $('scan-guide').hidden = true;
       $('mode-badge').textContent = 'LIVE AR · COZY ROOM';
-      setStatus('Tilt gently to look around · Point at the 5×7 card anytime to anchor', 5200);
+      setStatus('Swipe photos or tilt to look around · Point at 5×7 card to anchor', 5200);
 
       // Quietly track the 5x7 card in the background if pointed at it
       trackerAbort = new AbortController();
@@ -252,7 +252,7 @@ async function launch(desiredMode) {
       setStatus(
         desiredMode === 'camera'
           ? 'Camera unavailable — enjoying the cozy 3D celebration'
-          : 'Tap sky for fireworks · Drag to glide through our travels',
+          : 'Swipe photos left or right · Tap sky for fireworks',
         4800
       );
     }
@@ -343,6 +343,50 @@ $('sheet-next').addEventListener('click', () => stepPhoto(1));
 $('photo-sheet').addEventListener('click', (e) => {
   if (e.target === $('photo-sheet')) closePhotoSheet();
 });
+
+// Snappy touch & pointer swipe gestures inside the close-up photo sheet!
+(() => {
+  const card = document.querySelector('.sheet-card');
+  if (!card) return;
+  let swiping = false;
+  let sx = 0;
+  let sy = 0;
+  let dx = 0;
+  let dy = 0;
+
+  card.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    swiping = true;
+    sx = e.clientX;
+    sy = e.clientY;
+    dx = 0;
+    dy = 0;
+    card.style.transition = 'none';
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!swiping) return;
+    dx = e.clientX - sx;
+    dy = e.clientY - sy;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      card.style.transform = `translate3d(${dx * 0.55}px, 0, 0) rotate(${dx * 0.025}deg)`;
+    } else if (dy > 0) {
+      card.style.transform = `translate3d(0, ${dy * 0.45}px, 0)`;
+    }
+  });
+
+  window.addEventListener('pointerup', () => {
+    if (!swiping) return;
+    swiping = false;
+    card.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)';
+    card.style.transform = '';
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+      stepPhoto(dx < 0 ? 1 : -1);
+    } else if (dy > 95 && dy > Math.abs(dx) * 1.4) {
+      closePhotoSheet();
+    }
+  });
+})();
 
 window.addEventListener('keydown', (e) => {
   if (!$('photo-sheet').hidden) {
