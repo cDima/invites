@@ -117,6 +117,13 @@ export class WinterAudio {
     [1318.51, 1567.98, 2093.0].forEach((f, i) => this.bell(f, 0.06 + i * 0.065, 0.85, 0.055));
   }
 
+  playMeltSpark() {
+    // Delicate crystalline water-drop & warm sparkle chime when melting frost with your finger
+    const freqs = [1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+    const f = freqs[Math.floor(Math.random() * freqs.length)];
+    this.bell(f, 0, 0.55, 0.08);
+  }
+
   dispose() {
     try {
       this.ctx?.close();

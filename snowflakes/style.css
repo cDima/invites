@@ -34,9 +34,18 @@ html,body{
     radial-gradient(circle at 50% 0%, rgba(74, 212, 255, .10) 0%, transparent 50%);
 }
 
-body[data-mode="camera"],
-body[data-mode="tracked"]{
+body[data-mode="room-ar"],
+body[data-mode="qr-ar"]{
   background:#000;
+}
+
+#frost-canvas{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:3;
+  pointer-events:none;
 }
 
 #camera{
@@ -229,6 +238,19 @@ button.secondary{
 }
 button.secondary:hover{border-color:var(--gold);background:rgba(255,255,255,.12)}
 
+button.ghost{
+  appearance:none;
+  border:0;
+  background:transparent;
+  color:#b6cfe8;
+  font-size:13px;
+  padding:8px 14px;
+  cursor:pointer;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+button.ghost:hover{color:#fff}
+
 .loading-box{
   max-width:260px;
   margin:10px auto 0;
@@ -360,10 +382,11 @@ button.secondary:hover{border-color:var(--gold);background:rgba(255,255,255,.12)
   text-align:center;
 }
 .scan-guide[hidden]{display:none}
-.reticle{
+.reticle,
+.reticle.qr-square{
   position:relative;
-  width:min(68vw, 270px);
-  aspect-ratio:5 / 6;
+  width:min(54vw, 220px);
+  aspect-ratio:1 / 1;
   margin-bottom:20px;
 }
 .reticle i{

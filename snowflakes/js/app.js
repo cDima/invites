@@ -1,21 +1,28 @@
 import { CONFIG } from './config.js';
 import { WinterAudio } from './audio.js';
 import { SnowflakeEngine } from './engine.js';
+import { FrostLensOverlay } from './frost-lens.js';
+import { startQrAnchorTracker } from './qr-tracker.js';
 
 const $ = (id) => document.getElementById(id);
 
 const audio = new WinterAudio();
+const frostLens = new FrostLensOverlay($('frost-canvas'), {
+  onMelt: () => audio.playMeltSpark(),
+});
+
 let engine = null;
 let stream = null;
-let tracker = null;
-let trackerAbort = null;
+let qrTracker = null;
+let qrAbort = null;
 let rafId = 0;
 let lastFrame = 0;
-let mode = 'welcome';
+let mode = 'welcome'; // 'welcome' | 'qr-ar' | 'room-ar' | 'virtual'
 let ready = false;
 let activePhotoIndex = -1;
 let wishTimer = 0;
 let lastShake = 0;
+let lookUpHintShown = false;
 
 function setStatus(text, autoClearMs = 0) {
   const el = $('status-pill');
@@ -45,7 +52,7 @@ function showWishToast(item) {
     setTimeout(() => {
       if (!toast.classList.contains('visible')) toast.hidden = true;
     }, 260);
-  }, 5400);
+  }, 5600);
 }
 
 function openPhotoSheet(photoIndex) {
@@ -92,10 +99,10 @@ function onSelectItem(item, index) {
 }
 
 function stopCamera() {
-  trackerAbort?.abort();
-  trackerAbort = null;
-  tracker?.stop();
-  tracker = null;
+  qrAbort?.abort();
+  qrAbort = null;
+  qrTracker?.stop();
+  qrTracker = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   const video = $('camera');
@@ -109,7 +116,9 @@ function attachMotionSensors() {
     if (attachMotionSensors._attached) return;
     attachMotionSensors._attached = true;
     window.addEventListener('deviceorientation', (e) => {
-      if (engine && mode !== 'tracked') engine.setGyro(e.alpha, e.beta, e.gamma);
+      if (!engine || mode === 'qr-ar') return;
+      const angle = screen.orientation?.angle ?? window.orientation ?? 0;
+      engine.setDeviceOrientation(e.alpha, e.beta, e.gamma, angle);
     });
     window.addEventListener('devicemotion', (e) => {
       const acc = e.accelerationIncludingGravity;
@@ -137,6 +146,8 @@ function triggerFlurry() {
   audio.unlock();
   audio.playFlurry();
   engine?.triggerFlurry();
+  frostLens.triggerFrostWave(true);
+  setStatus('Frost & snow landed on your glass — rub to melt!', 3600);
 }
 
 async function ensureEngine() {
@@ -144,6 +155,14 @@ async function ensureEngine() {
   engine = new SnowflakeEngine($('stage'), {
     onSelectItem,
     onFireworkBurst: () => audio.playFireworkBurst(),
+    onPointerInteract: (x, y, isStart) => frostLens.meltAt(x, y, isStart),
+    onLookingUp: (amt) => {
+      frostLens.setLookingUp(amt);
+      if (amt > 0.45 && !lookUpHintShown) {
+        lookUpHintShown = true;
+        setStatus('Snowflakes are landing on your screen — rub to melt the frost!', 4200);
+      }
+    },
     onProgress: (p, label) => {
       $('load-fill').style.width = `${Math.round(p * 100)}%`;
       $('load-label').textContent = label;
@@ -160,9 +179,27 @@ function startLoop() {
     const dt = (now - lastFrame) / 1000;
     lastFrame = now;
     engine?.update(dt);
+    frostLens.update(dt);
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
+}
+
+async function openRearCamera() {
+  if (!isSecureContext || !navigator.mediaDevices?.getUserMedia) return false;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+    });
+    const video = $('camera');
+    video.srcObject = stream;
+    video.hidden = false;
+    await video.play();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function launch(desiredMode) {
@@ -173,25 +210,8 @@ async function launch(desiredMode) {
   $('welcome-loading').hidden = false;
   $('welcome-error').textContent = '';
 
-  let cameraPromise = Promise.resolve(false);
-  if (desiredMode === 'camera') {
-    cameraPromise = (async () => {
-      if (!isSecureContext || !navigator.mediaDevices?.getUserMedia) return false;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
-        });
-        const video = $('camera');
-        video.srcObject = stream;
-        video.hidden = false;
-        await video.play();
-        return true;
-      } catch {
-        return false;
-      }
-    })();
-  }
+  const needsCamera = desiredMode === 'qr-ar' || desiredMode === 'room-ar';
+  const cameraPromise = needsCamera ? openRearCamera() : Promise.resolve(false);
 
   try {
     await ensureEngine();
@@ -202,59 +222,14 @@ async function launch(desiredMode) {
     $('controls-bar').hidden = false;
     $('welcome-actions').hidden = false;
     $('welcome-loading').hidden = true;
+    lookUpHintShown = false;
 
-    if (cameraReady) {
-      // Immediately bloom the cozy magic right into their room — zero blocking reticle overlay!
-      mode = 'camera';
-      document.body.dataset.mode = 'camera';
-      engine.setMode('camera');
-      engine.startBloom();
-      audio.playBloom();
-      $('scan-guide').hidden = true;
-      $('mode-badge').textContent = 'LIVE AR · COZY ROOM';
-      setStatus('Swipe photos or tilt to look around · Point at 5×7 card to anchor', 5200);
-
-      // Quietly track the 5x7 card in the background if pointed at it
-      trackerAbort = new AbortController();
-      const signal = trackerAbort.signal;
-
-      import('./tracking.js')
-        .then(({ startCardTracking }) =>
-          startCardTracking($('camera'), {
-            signal,
-            onStatus: (st) => {
-              if (st === 'tracked') {
-                $('mode-badge').textContent = 'CARD ANCHORED · LIVE AR';
-                setStatus('Anchored to your 5×7 snowflake card!', 3500);
-              }
-            },
-            onPose: (matrix, dims) => {
-              if (signal.aborted) return;
-              mode = 'tracked';
-              document.body.dataset.mode = 'tracked';
-              engine.applyCardPose(matrix, dims);
-            },
-          })
-        )
-        .then((handle) => {
-          if (signal.aborted) handle.stop();
-          else tracker = handle;
-        })
-        .catch(() => {});
+    if (desiredMode === 'qr-ar' && cameraReady) {
+      activateQrAnchorMode();
+    } else if (desiredMode === 'room-ar' && cameraReady) {
+      activateRoom360Mode();
     } else {
-      mode = 'virtual';
-      document.body.dataset.mode = 'virtual';
-      engine.setMode('virtual');
-      engine.startBloom();
-      audio.playBloom();
-      $('scan-guide').hidden = true;
-      $('mode-badge').textContent = 'COZY 3D CELEBRATION';
-      setStatus(
-        desiredMode === 'camera'
-          ? 'Camera unavailable — enjoying the cozy 3D celebration'
-          : 'Swipe photos left or right · Tap sky for fireworks',
-        4800
-      );
+      activateVirtualMode(needsCamera);
     }
 
     startLoop();
@@ -268,24 +243,81 @@ async function launch(desiredMode) {
   }
 }
 
-function floatInCamera() {
-  trackerAbort?.abort();
-  trackerAbort = null;
-  tracker?.stop();
-  tracker = null;
-  mode = 'camera';
-  document.body.dataset.mode = 'camera';
+function activateQrAnchorMode() {
+  qrAbort?.abort();
+  qrTracker?.stop();
+
+  mode = 'qr-ar';
+  document.body.dataset.mode = 'qr-ar';
+  engine.setMode('qr-ar');
+  frostLens.start();
+  $('scan-guide').hidden = false;
+  $('mode-badge').textContent = 'QR CARD ANCHOR · AR';
+  setStatus('Point at the QR code on the 5×7 card — the fire grows straight out of it!');
+
+  qrAbort = new AbortController();
+  let announcedLock = false;
+  qrTracker = startQrAnchorTracker($('camera'), {
+    signal: qrAbort.signal,
+    onPose: (pose, dims) => {
+      engine.applyQrPose(pose, dims);
+      $('scan-guide').hidden = true;
+      if (!announcedLock) {
+        announcedLock = true;
+        audio.playBloom();
+        $('mode-badge').textContent = 'LOCKED TO QR · LIVE AR';
+        setStatus('Fireplace anchored to QR! Swipe to fly through 2026 memories', 4600);
+      }
+    },
+    onLost: () => {
+      engine.clearQrLock();
+      announcedLock = false;
+      $('scan-guide').hidden = false;
+      $('mode-badge').textContent = 'QR CARD ANCHOR · AR';
+      setStatus('Bring the card QR code back into view', 2600);
+    },
+  });
+}
+
+function activateRoom360Mode() {
+  qrAbort?.abort();
+  qrAbort = null;
+  qrTracker?.stop();
+  qrTracker = null;
+
+  mode = 'room-ar';
+  document.body.dataset.mode = 'room-ar';
   $('scan-guide').hidden = true;
-  $('mode-badge').textContent = 'ROOM AR · FLOATING';
-  engine?.setMode('camera');
-  engine?.startBloom();
+  engine.setMode('room-ar');
+  engine.startBloom();
   audio.playBloom();
-  setStatus('Floating in your space · Drag to spin, tap any memory', 4200);
+  frostLens.start();
+  $('mode-badge').textContent = '360° ROOM AR · GYRO LOCK';
+  setStatus('Move your phone to look around · Look UP to catch snowflakes & rub to melt ice!', 5600);
+}
+
+function activateVirtualMode(cameraFailed = false) {
+  stopCamera();
+  mode = 'virtual';
+  document.body.dataset.mode = 'virtual';
+  $('scan-guide').hidden = true;
+  engine.setMode('virtual');
+  engine.startBloom();
+  audio.playBloom();
+  frostLens.start();
+  $('mode-badge').textContent = 'COZY 3D CELEBRATION';
+  setStatus(
+    cameraFailed
+      ? 'Camera unavailable — enjoying the cozy 3D photo pile & fireplace'
+      : 'Swipe to fly through the 3D photo pile · Rub frosty edges to melt ice!',
+    5200
+  );
 }
 
 function exitToWelcome() {
   cancelAnimationFrame(rafId);
   stopCamera();
+  frostLens.stop();
   closePhotoSheet();
   $('wish-toast').hidden = true;
   $('scan-guide').hidden = true;
@@ -297,26 +329,21 @@ function exitToWelcome() {
   setStatus('');
 }
 
-$('btn-ar').addEventListener('click', () => launch('camera'));
+// Welcome buttons
+$('btn-qr-ar').addEventListener('click', () => launch('qr-ar'));
+$('btn-room-ar').addEventListener('click', () => launch('room-ar'));
 $('btn-3d').addEventListener('click', () => launch('virtual'));
-$('btn-place-air').addEventListener('click', floatInCamera);
-$('btn-switch-3d').addEventListener('click', () => {
-  stopCamera();
-  mode = 'virtual';
-  document.body.dataset.mode = 'virtual';
-  $('scan-guide').hidden = true;
-  $('mode-badge').textContent = '3D WINTER KEEPSAKE';
-  engine?.setMode('virtual');
-  engine?.startBloom();
-  audio.playBloom();
-  setStatus('Drag to spin our travels · Tap any photo or crystal snowflake', 4200);
-});
 
-$('btn-flurry').addEventListener('click', triggerFlurry);
+// QR guide fallback buttons
+$('btn-place-air').addEventListener('click', activateRoom360Mode);
+$('btn-switch-3d').addEventListener('click', () => activateVirtualMode(false));
+
+// Bottom controls
 $('btn-fireworks').addEventListener('click', () => {
   audio.unlock();
   engine?.triggerFireworks();
 });
+$('btn-flurry').addEventListener('click', triggerFlurry);
 $('btn-gallery').addEventListener('click', () => {
   audio.unlock();
   if (CONFIG.photos.length) {
@@ -326,17 +353,20 @@ $('btn-gallery').addEventListener('click', () => {
     openPhotoSheet(idx);
   }
 });
+
+// Top HUD controls
+$('btn-recenter')?.addEventListener('click', () => {
+  engine?.recenterWorld();
+  setStatus('Anchored fireplace right in front of you', 2200);
+});
 $('btn-mute').addEventListener('click', (e) => {
   const muted = audio.toggleMute();
   e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on';
   e.currentTarget.setAttribute('aria-pressed', String(muted));
 });
-$('btn-recenter')?.addEventListener('click', () => {
-  engine?.recenterGyro();
-  setStatus('View recentered', 2000);
-});
 $('btn-exit').addEventListener('click', exitToWelcome);
 
+// Close-up photo modal + snappy swipe gestures
 $('sheet-close').addEventListener('click', closePhotoSheet);
 $('sheet-prev').addEventListener('click', () => stepPhoto(-1));
 $('sheet-next').addEventListener('click', () => stepPhoto(1));
@@ -344,23 +374,18 @@ $('photo-sheet').addEventListener('click', (e) => {
   if (e.target === $('photo-sheet')) closePhotoSheet();
 });
 
-// Snappy touch & pointer swipe gestures inside the close-up photo sheet!
 (() => {
   const card = document.querySelector('.sheet-card');
   if (!card) return;
   let swiping = false;
-  let sx = 0;
-  let sy = 0;
-  let dx = 0;
-  let dy = 0;
+  let sx = 0, sy = 0, dx = 0, dy = 0;
 
   card.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     swiping = true;
     sx = e.clientX;
     sy = e.clientY;
-    dx = 0;
-    dy = 0;
+    dx = dy = 0;
     card.style.transition = 'none';
   });
 
@@ -393,17 +418,17 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closePhotoSheet();
     if (e.key === 'ArrowLeft') stepPhoto(-1);
     if (e.key === 'ArrowRight') stepPhoto(1);
+  } else if (mode !== 'welcome') {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') engine?.stepPile(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') engine?.stepPile(-1);
   }
 });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && stream) {
     stopCamera();
-    if (mode === 'camera' || mode === 'tracked') {
-      mode = 'virtual';
-      document.body.dataset.mode = 'virtual';
-      engine?.setMode('virtual');
-      $('mode-badge').textContent = '3D WINTER KEEPSAKE';
+    if (mode === 'qr-ar' || mode === 'room-ar') {
+      activateVirtualMode(false);
     }
   }
 });
@@ -412,9 +437,12 @@ window.__snowflakes = {
   launch,
   openPhoto: (idx) => openPhotoSheet(idx ?? 0),
   closePhoto: closePhotoSheet,
+  stepPile: (dir) => engine?.stepPile(dir),
   triggerFlurry,
   triggerFireworks: () => engine?.triggerFireworks(),
   burstFireworksNow: () => engine?.burstFireworksNow(),
+  triggerFrostWave: (heavy) => frostLens.triggerFrostWave(heavy),
+  meltAt: (x, y) => frostLens.meltAt(x, y, true),
   setBloom: (sec) => engine?.setBloomProgress(sec),
   get state() {
     return {
@@ -423,6 +451,7 @@ window.__snowflakes = {
       ready,
       photoCount: CONFIG.photos.length,
       wishCount: CONFIG.snowflakeWishes.length,
+      landedSnowflakes: frostLens.landedFlakes.length,
     };
   },
 };

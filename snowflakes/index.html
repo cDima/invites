@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#091628">
-<meta name="description" content="Happy New Year 2027 from the Sadakov Family — lift snowflakes and twelve months of memories off the card in AR or 3D.">
+<meta name="description" content="Happy New Year 2027 from the Sadakov Family — QR-anchored fireplace AR, 360° snowy room, 3D travel photo pile, neon fireworks & touch-to-melt frost.">
 <title>Snowflakes &amp; Memories · Happy 2027 · Sadakov Family</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23091628'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='38' fill='%23e8c783'%3E%E2%9D%84%3C/text%3E%3C/svg%3E">
 <link rel="preload" href="fonts/serif.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,7 +16,8 @@
 <body data-mode="welcome">
 <video id="camera" autoplay muted playsinline hidden aria-label="Live rear camera"></video>
 <div class="cozy-vignette" aria-hidden="true"></div>
-<div id="stage" aria-label="Interactive 3D snowflakes, fireplace, and family memory carousel"></div>
+<div id="stage" aria-label="Interactive 3D fireplace, neon fireworks, snowflakes, and 2026 family photo pile"></div>
+<canvas id="frost-canvas" aria-hidden="true"></canvas>
 
 <!-- Welcome cover -->
 <section id="welcome" class="welcome" aria-labelledby="welcome-title">
@@ -53,10 +54,10 @@
       <circle r="6" fill="#091628" stroke="#e8c783" stroke-width="1.8"/>
     </svg>
 
-    <p class="eyebrow">A LIVING WINTER GREETING</p>
+    <p class="eyebrow">A COZY 2026 YEAR IN REVIEW</p>
     <h1 id="welcome-title">Happy New Year <span>2027</span></h1>
     <p class="from">With love from Dmitry, Yulia, Nicholas &amp; Michelle</p>
-    <p class="lead">Watch crystalline snowflakes lift off our card and carry our family journeys — from Woodinville &amp; Chicago to Curaçao, Mount Rainier, Venice &amp; Rome — right into the air around you.</p>
+    <p class="lead">Grow a warm fireplace right out of our card’s QR code, fly through our 2026 travels—from the Pacific Northwest &amp; Caribbean to France, Canada &amp; Italy—look up to catch snowflakes, and touch the screen to melt the frost.</p>
 
     <div class="mini-fan" aria-hidden="true">
       <img src="assets/photos/01-woodinville-dinner.webp" alt="">
@@ -65,22 +66,23 @@
     </div>
 
     <div id="welcome-actions" class="actions">
-      <button id="btn-ar" class="primary" type="button">
-        <span class="spark" aria-hidden="true">✳</span> Open AR Camera
+      <button id="btn-room-ar" class="primary" type="button">
+        <span class="spark" aria-hidden="true">✦</span> Around Your Room (360° AR)
       </button>
-      <button id="btn-3d" class="secondary" type="button">Explore in 3D (no camera)</button>
+      <button id="btn-qr-ar" class="secondary" type="button">✳ Anchor Fire to Card QR</button>
+      <button id="btn-3d" class="ghost" type="button">Cozy 3D Preview (no camera)</button>
     </div>
 
     <div id="welcome-loading" class="loading-box" hidden>
       <div class="progress-track"><span id="load-fill"></span></div>
-      <p id="load-label" role="status">Preparing snowflakes…</p>
+      <p id="load-label" role="status">Lighting the cozy hearth…</p>
     </div>
 
     <p id="welcome-error" class="error-msg" role="status"></p>
   </div>
 
   <footer class="welcome-foot">
-    <span>POINT AT THE PRINTED CARD, PHOTO, OR EXPLORE ANYWHERE</span>
+    <span>LOOK UP TO CATCH SNOWFLAKES · RUB THE SCREEN TO MELT FROST</span>
   </footer>
 </section>
 
@@ -88,10 +90,10 @@
 <header id="hud" class="hud" hidden>
   <div class="hud-brand">
     <span class="hud-title">SADAKOV FAMILY · <em>2027</em></span>
-    <span id="mode-badge" class="mode-badge">3D WINTER KEEPSAKE</span>
+    <span id="mode-badge" class="mode-badge">COZY 3D CELEBRATION</span>
   </div>
   <div class="hud-buttons">
-    <button id="btn-recenter" class="chip" type="button" title="Recenter tilt">Center</button>
+    <button id="btn-recenter" class="chip" type="button" title="Recenter fireplace in front of you">Center</button>
     <button id="btn-mute" class="chip" type="button" aria-pressed="false">Sound on</button>
     <button id="btn-exit" class="chip" type="button">Exit</button>
   </div>
@@ -99,12 +101,12 @@
 
 <p id="status-pill" class="status-pill" role="status" aria-live="polite" hidden></p>
 
-<!-- Card alignment guide when in live camera AR -->
+<!-- Minimal QR alignment guide ONLY when waiting in QR-Anchor mode -->
 <div id="scan-guide" class="scan-guide" hidden>
-  <div class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <p>Point your camera at the printed snowflake card<br><small>or photo of the card to lift the crystals off the paper</small></p>
+  <div class="reticle qr-square" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <p>Point at the QR code on the 5×7 card<br><small>The cozy fireplace &amp; 3D photo pile will grow right out of the QR</small></p>
   <div class="scan-actions">
-    <button id="btn-place-air" class="primary small" type="button">Place in Air Instead</button>
+    <button id="btn-place-air" class="primary small" type="button">Switch to 360° Room AR</button>
     <button id="btn-switch-3d" class="chip" type="button">3D without camera</button>
   </div>
 </div>
@@ -120,12 +122,12 @@
 <!-- Bottom interactive controls -->
 <nav id="controls-bar" class="controls-bar" aria-label="Experience controls" hidden>
   <button id="btn-fireworks" class="bar-btn" type="button">✦ Fireworks</button>
-  <button id="btn-flurry" class="bar-btn" type="button">❄ Flurry</button>
+  <button id="btn-flurry" class="bar-btn" type="button">❄ Frost</button>
   <button id="btn-gallery" class="bar-btn" type="button">Photos</button>
   <a class="bar-btn" href="print.html">QR Card ↗</a>
 </nav>
 
-<!-- Photo close-up / flick-through modal -->
+<!-- Photo close-up / swipeable keepsake viewer -->
 <div id="photo-sheet" class="photo-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
   <div class="sheet-card">
     <button id="sheet-close" class="sheet-close" type="button" aria-label="Close photo">✕</button>
@@ -139,14 +141,14 @@
     </div>
     <div class="sheet-nav">
       <button id="sheet-prev" class="chip" type="button">‹ Previous</button>
-      <span id="sheet-counter" class="sheet-counter">1 / 13</span>
+      <span id="sheet-counter" class="sheet-counter">1 / 12</span>
       <button id="sheet-next" class="chip" type="button">Next ›</button>
     </div>
   </div>
 </div>
 
 <noscript>
-  <p class="no-script">Happy New Year 2027 from the Sadakov Family! Enable JavaScript to explore our snowflakes and photo memories in 3D and AR.</p>
+  <p class="no-script">Happy New Year 2027 from the Sadakov Family! Enable JavaScript to experience our cozy fireplace, snowflakes, and 2026 travel memories.</p>
 </noscript>
 </body>
 </html>
