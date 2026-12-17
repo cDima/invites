@@ -5,6 +5,7 @@ Animated, single-file invitation pages, hosted free on GitHub Pages from
 
 | Page | Live link | Theme |
 |---|---|---|
+| `snowflakes/index.html` | https://cdima.github.io/invites/snowflakes/ | New Year 2027 (Sadakov Family): MindAR card-anchored snowflakes lifting off the print + 13 roaming family travel photos with location banners & printable 5 × 7 QR card |
 | `yulia/index.html` | https://cdima.github.io/invites/yulia/ | Yulia: 12th anniversary dinner, The Barking Frog |
 | `michelle/index.html` | https://cdima.github.io/invites/michelle/ | Michelle (7): princess → queen, bedtime story |
 | `nicholas/index.html` | https://cdima.github.io/invites/nicholas/ | Nicholas: co-op gaming, Roblox / PlayStation / vibe coding |

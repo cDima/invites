@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Happy New Year 2027 · Printable AR Card · Sadakov Family</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23091628'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='38' fill='%23e8c783'%3E%E2%9D%84%3C/text%3E%3C/svg%3E">
+<style>
+@font-face{font-family:WinterSerif;src:url(fonts/serif.woff2) format('woff2');font-weight:400;font-style:normal}
+@font-face{font-family:WinterSerif;src:url(fonts/serif-italic.woff2) format('woff2');font-weight:400;font-style:italic}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  background:radial-gradient(circle at 50% 0%,#152b47 0%,#081220 75%);
+  color:#f4efe4;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  padding:20px 16px 48px;
+}
+.toolbar{
+  max-width:600px;
+  margin:0 auto 18px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  font-size:13px;
+}
+.toolbar a{color:#cfe2f8;text-decoration:none}
+.toolbar a:hover{color:#fff}
+.toolbar-actions{display:flex;gap:10px}
+.toolbar button{
+  background:linear-gradient(135deg,#e5c17b,#c59b4e);
+  color:#091526;
+  border:0;
+  border-radius:999px;
+  padding:9px 18px;
+  font-weight:600;
+  font-size:13px;
+  cursor:pointer;
+}
+.toolbar button.secondary{
+  background:rgba(255,255,255,.1);
+  color:#eef5ff;
+  border:1px solid rgba(255,255,255,.22);
+}
+
+.card{
+  width:600px;
+  height:840px;
+  margin:0 auto;
+  position:relative;
+  background:radial-gradient(circle at 50% 24%,#153052 0%,#0d2038 56%,#091628 100%);
+  color:#f6f1e6;
+  overflow:hidden;
+  box-shadow:0 28px 80px rgba(0,0,0,.55);
+  display:flex;
+  flex-direction:column;
+}
+.card::before{
+  content:'';
+  position:absolute;
+  inset:14px;
+  border:1px solid rgba(229,193,123,.48);
+  pointer-events:none;
+  z-index:4;
+}
+.card::after{
+  content:'';
+  position:absolute;
+  inset:19px;
+  border:1px solid rgba(182,216,255,.2);
+  pointer-events:none;
+  z-index:4;
+}
+
+/* MindAR image-tracking region: rich contrast, unique crystals + family collage */
+.artwork{
+  position:relative;
+  flex:1;
+  padding:30px 38px 18px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  overflow:hidden;
+}
+.starfield{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.top-meta{
+  position:relative;
+  z-index:2;
+  font-size:9px;
+  letter-spacing:.34em;
+  text-transform:uppercase;
+  color:#e5c17b;
+  margin:4px 0 0;
+}
+.flake-hero{
+  position:relative;
+  z-index:2;
+  width:190px;
+  height:190px;
+  margin:4px 0 -4px;
+}
+.headline{
+  position:relative;
+  z-index:2;
+  text-align:center;
+}
+.headline h1{
+  font:italic 400 44px/1 WinterSerif,Georgia,serif;
+  margin:0;
+  color:#f9f5ec;
+  letter-spacing:.01em;
+}
+.headline .year{
+  font:400 84px/.92 WinterSerif,Georgia,serif;
+  color:#e8c783;
+  letter-spacing:.06em;
+  margin:4px 0 6px;
+  text-shadow:0 2px 18px rgba(232,199,131,.24);
+}
+.headline .sub{
+  font:italic 400 19px/1.28 WinterSerif,Georgia,serif;
+  color:#d9e8fb;
+  margin:0;
+}
+
+/* 3-photo family memory strip (adds warmth + unmistakable AR tracking texture) */
+.photo-strip{
+  position:relative;
+  z-index:2;
+  width:100%;
+  display:grid;
+  grid-template-columns:1fr 1.16fr 1fr;
+  gap:11px;
+  align-items:center;
+  margin:12px 0 6px;
+}
+.polaroid{
+  margin:0;
+  background:#f7f2e8;
+  padding:6px 6px 14px;
+  box-shadow:0 10px 24px rgba(0,0,0,.44);
+  border:1px solid rgba(229,193,123,.48);
+}
+.polaroid.left{transform:rotate(-2.4deg)}
+.polaroid.center{transform:translateY(-5px) rotate(.5deg)}
+.polaroid.right{transform:rotate(2.4deg)}
+.polaroid img{
+  display:block;
+  width:100%;
+  height:132px;
+  object-fit:cover;
+}
+.polaroid.center img{height:146px}
+.polaroid.rome img{object-position:50% 42%}
+.polaroid.venice img{object-position:50% 44%}
+.polaroid.curacao img{object-position:50% 34%}
+.polaroid span{
+  display:block;
+  text-align:center;
+  font:italic 400 11px/1 WinterSerif,Georgia,serif;
+  color:#2b3a4f;
+  margin-top:5px;
+  letter-spacing:.04em;
+}
+
+.signature{
+  position:relative;
+  z-index:2;
+  text-align:center;
+  margin-top:2px;
+}
+.signature p{
+  margin:0;
+  font:400 20px/1.2 WinterSerif,Georgia,serif;
+  color:#f5efe3;
+}
+.signature small{
+  display:block;
+  margin-top:4px;
+  font-size:8px;
+  letter-spacing:.26em;
+  text-transform:uppercase;
+  color:#b6cde8;
+}
+
+/* Bottom QR band — crisp high contrast for instant phone scanning */
+.qr-band{
+  position:relative;
+  z-index:3;
+  background:#f6f2e8;
+  color:#0b192c;
+  padding:16px 34px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:20px;
+  border-top:2px solid #d4af67;
+}
+.qr-slot{
+  width:92px;
+  height:92px;
+  flex:0 0 92px;
+  display:block;
+  border:1px solid rgba(11,25,44,.14);
+  background:#f6f2e8;
+}
+.qr-slot svg,.qr-slot img{
+  width:100%;
+  height:100%;
+  display:block;
+}
+.qr-copy h2{
+  margin:0 0 4px;
+  font:italic 400 22px/1.08 WinterSerif,Georgia,serif;
+  color:#0b192c;
+}
+.qr-copy p{
+  margin:0;
+  font-size:10px;
+  line-height:1.5;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:#3c506b;
+}
+.qr-copy .url{
+  display:inline-block;
+  margin-top:5px;
+  font-size:9px;
+  letter-spacing:.03em;
+  text-transform:none;
+  color:#6a5630;
+  text-decoration:none;
+  word-break:break-all;
+}
+
+.note{
+  max-width:600px;
+  margin:18px auto 0;
+  font-size:12px;
+  line-height:1.65;
+  color:#b7cae2;
+  text-align:center;
+}
+
+@media (max-width:640px){
+  .card{transform-origin:top center;transform:scale(min(1, calc((100vw - 32px) / 600)))}
+}
+@page{size:5in 7in;margin:0}
+@media print{
+  body{background:#fff;padding:0}
+  .toolbar,.note{display:none}
+  .card{
+    width:5in;
+    height:7in;
+    margin:0;
+    box-shadow:none;
+    zoom:.8;
+    print-color-adjust:exact;
+    -webkit-print-color-adjust:exact;
+  }
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <a href="./">← Back to AR Greeting</a>
+  <div class="toolbar-actions">
+    <button class="secondary" id="toggle-qr" type="button" hidden>Switch to public QR</button>
+    <button class="secondary" id="copy-link" type="button">Copy AR link</button>
+    <button id="print-btn" type="button">Print 5 × 7 card</button>
+  </div>
+</div>
+
+<main class="card" id="card">
+  <section class="artwork" id="artwork">
+    <!-- Decorative engraved frost & snowflakes (also boosts MindAR corner features) -->
+    <svg class="starfield" viewBox="0 0 600 710" aria-hidden="true">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="22%" r="42%">
+          <stop offset="0%" stop-color="#9ad0ff" stop-opacity=".22"/>
+          <stop offset="60%" stop-color="#e5c17b" stop-opacity=".06"/>
+          <stop offset="100%" stop-color="#091628" stop-opacity="0"/>
+        </radialGradient>
+        <g id="mini-flake" stroke-linecap="round" fill="none">
+          <path d="M0-24V24M-20.8-12L20.8 12M-20.8 12L20.8-12" stroke-width="1.3"/>
+          <path d="M-5-16L0-11L5-16M-5 16L0 11L5 16M-16-4L-10-6L-12-12M16 4L10 6L12 12M-16 4L-10 6L-12 12M16-4L10-6L12-12" stroke-width="1"/>
+          <circle r="3.2" stroke-width="1"/>
+        </g>
+        <g id="tiny-star" fill="currentColor">
+          <path d="M0-7L1.5-1.5L7 0L1.5 1.5L0 7L-1.5 1.5L-7 0L-1.5-1.5Z"/>
+        </g>
+      </defs>
+      <rect width="600" height="710" fill="url(#glow)"/>
+      <!-- Corner filigree arcs -->
+      <path d="M36 96 A60 60 0 0 1 96 36 M504 36 A60 60 0 0 1 564 96 M36 620 A60 60 0 0 0 96 680 M504 680 A60 60 0 0 0 564 620" fill="none" stroke="#e5c17b" stroke-opacity=".35" stroke-width="1"/>
+      <!-- Asymmetric engraved satellite snowflakes -->
+      <use href="#mini-flake" transform="translate(88 118) scale(1.25) rotate(12)" stroke="#cfe6ff" stroke-opacity=".62"/>
+      <use href="#mini-flake" transform="translate(506 106) scale(1.05) rotate(28)" stroke="#e5c17b" stroke-opacity=".68"/>
+      <use href="#mini-flake" transform="translate(124 236) scale(.78) rotate(41)" stroke="#e5c17b" stroke-opacity=".55"/>
+      <use href="#mini-flake" transform="translate(486 244) scale(.92) rotate(17)" stroke="#b8dcff" stroke-opacity=".58"/>
+      <use href="#mini-flake" transform="translate(70 374) scale(.72) rotate(8)" stroke="#b8dcff" stroke-opacity=".46"/>
+      <use href="#mini-flake" transform="translate(534 362) scale(.8) rotate(33)" stroke="#e5c17b" stroke-opacity=".48"/>
+      <!-- Scattered crystalline stars -->
+      <g color="#e5c17b" opacity=".78">
+        <use href="#tiny-star" transform="translate(174 84) scale(.9)"/>
+        <use href="#tiny-star" transform="translate(432 78) scale(.7)"/>
+        <use href="#tiny-star" transform="translate(454 176) scale(.85)"/>
+        <use href="#tiny-star" transform="translate(148 164) scale(.65)"/>
+        <use href="#tiny-star" transform="translate(92 296) scale(.75)"/>
+        <use href="#tiny-star" transform="translate(514 298) scale(.6)"/>
+      </g>
+      <g fill="#d7ebff" opacity=".62">
+        <circle cx="64" cy="196" r="2.2"/>
+        <circle cx="196" cy="128" r="1.8"/>
+        <circle cx="404" cy="126" r="2.1"/>
+        <circle cx="542" cy="186" r="1.9"/>
+        <circle cx="104" cy="330" r="1.7"/>
+        <circle cx="498" cy="332" r="2.1"/>
+        <circle cx="164" cy="272" r="1.5"/>
+        <circle cx="438" cy="268" r="1.6"/>
+      </g>
+    </svg>
+
+    <p class="top-meta">From Our Family to Yours · Winter Keepsake</p>
+
+    <!-- Hero engraved 6-fold crystal snowflake (the exact crest that lifts off in 3D AR) -->
+    <svg class="flake-hero" viewBox="-100 -100 200 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="crystal" gradientUnits="userSpaceOnUse" x1="-80" y1="-90" x2="80" y2="90">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="48%" stop-color="#cde7ff"/>
+          <stop offset="100%" stop-color="#e8c783"/>
+        </linearGradient>
+        <g id="arm">
+          <line x1="0" y1="0" x2="0" y2="-86" stroke="url(#crystal)" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Inner hexagonal filigree -->
+          <path d="M0-24 L-12-34 M0-24 L12-34" stroke="#e8c783" stroke-width="1.6" stroke-linecap="round"/>
+          <!-- Mid chevron branches -->
+          <path d="M0-44 L-20-62 M0-44 L20-62" stroke="url(#crystal)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M-11-53 L-18-50 M11-53 L18-50" stroke="#e8c783" stroke-width="1.3" stroke-linecap="round"/>
+          <!-- Outer dendritic tips -->
+          <path d="M0-64 L-13-77 M0-64 L13-77" stroke="url(#crystal)" stroke-width="1.7" stroke-linecap="round"/>
+          <!-- Diamond crown -->
+          <polygon points="0,-92 4.5,-84 0,-77 -4.5,-84" fill="#f7f2e8" stroke="#e8c783" stroke-width="1"/>
+          <circle cx="0" cy="-44" r="2.6" fill="#e8c783"/>
+        </g>
+      </defs>
+      <circle r="92" fill="none" stroke="#e8c783" stroke-opacity=".28" stroke-dasharray="2 6"/>
+      <polygon points="0,-24 20.8,-12 20.8,12 0,24 -20.8,12 -20.8,-12" fill="rgba(205,231,255,.08)" stroke="#e8c783" stroke-width="1.4"/>
+      <use href="#arm"/>
+      <use href="#arm" transform="rotate(60)"/>
+      <use href="#arm" transform="rotate(120)"/>
+      <use href="#arm" transform="rotate(180)"/>
+      <use href="#arm" transform="rotate(240)"/>
+      <use href="#arm" transform="rotate(300)"/>
+      <circle r="7" fill="#0d2038" stroke="#e8c783" stroke-width="2"/>
+      <circle r="2.6" fill="#ffffff"/>
+    </svg>
+
+    <div class="headline">
+      <h1>Happy New Year</h1>
+      <div class="year">2027</div>
+      <p class="sub">From Woodinville to Rome — warm wishes &amp; snow-lit adventures.</p>
+    </div>
+
+    <div class="photo-strip">
+      <figure class="polaroid left curacao">
+        <img src="assets/photos/01-woodinville-dinner.webp" alt="The Sadakov family around a sparkler celebration in Woodinville">
+        <span>Woodinville, WA</span>
+      </figure>
+      <figure class="polaroid center venice">
+        <img src="assets/photos/11-venice-gondola.webp" alt="The Sadakov family on a Venice gondola">
+        <span>Venice, Italy</span>
+      </figure>
+      <figure class="polaroid right rome">
+        <img src="assets/photos/13-rome-walk.webp" alt="The Sadakov family in Rome by the Colosseum">
+        <span>Rome, Italy</span>
+      </figure>
+    </div>
+
+    <div class="signature">
+      <p>With love, the Sadakov Family</p>
+      <small>Dmitry · Yulia · Nicholas · Michelle</small>
+    </div>
+  </section>
+
+  <footer class="qr-band">
+    <a id="qr-slot" class="qr-slot" href="https://cdima.github.io/invites/snowflakes/" aria-label="Open the Sadakov Family 2027 AR snowflake greeting"><img src="assets/qr.svg" alt="QR code to open the Sadakov Family 2027 AR snowflake greeting"></a>
+    <div class="qr-copy">
+      <h2>Watch the snowflakes come alive.</h2>
+      <p>Scan the QR, then point your camera at this card<br>— or enjoy the 3D memories right from the link.</p>
+      <a id="qr-url" class="url" href="https://cdima.github.io/invites/snowflakes/">cdima.github.io/invites/snowflakes/</a>
+    </div>
+  </footer>
+</main>
+
+<p class="note">Print at 100% on 5 × 7 inch cardstock (or open this page on one phone and scan the QR with your second phone). Pointing the camera at the artwork above the QR lifts the snowflakes and all 13 family travel memories straight off the card in 3D.</p>
+
+<script type="module">
+import qrcode from './vendor/qrcode.mjs';
+
+const PUBLIC_URL = 'https://cdima.github.io/invites/snowflakes/';
+const isLocalLoopback = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const liveOriginUrl = new URL('./', location.href).href;
+const hasDistinctLiveHost = !isLocalLoopback && location.protocol === 'https:' && liveOriginUrl !== PUBLIC_URL;
+
+let usingLiveUrl = hasDistinctLiveHost;
+const qrSlot = document.getElementById('qr-slot');
+const qrUrlEl = document.getElementById('qr-url');
+const toggleBtn = document.getElementById('toggle-qr');
+
+function renderQr(targetUrl) {
+  const code = qrcode(0, 'M');
+  code.addData(targetUrl);
+  code.make();
+  let svg = code.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: 'QR code for the Sadakov Family 2027 AR greeting' });
+  svg = svg.replace(/fill="white"/g, 'fill="#f6f2e8"').replace(/fill="black"/g, 'fill="#0b192c"');
+  qrSlot.href = targetUrl;
+  qrSlot.innerHTML = svg;
+  qrUrlEl.href = targetUrl;
+  qrUrlEl.textContent = targetUrl.replace(/^https?:\/\//, '');
+}
+
+if (hasDistinctLiveHost) {
+  toggleBtn.hidden = false;
+  renderQr(liveOriginUrl);
+  toggleBtn.addEventListener('click', () => {
+    usingLiveUrl = !usingLiveUrl;
+    renderQr(usingLiveUrl ? liveOriginUrl : PUBLIC_URL);
+    toggleBtn.textContent = usingLiveUrl ? 'Switch to public QR' : 'Switch to live phone QR';
+  });
+}
+
+document.getElementById('print-btn').addEventListener('click', () => window.print());
+document.getElementById('copy-link').addEventListener('click', async (e) => {
+  const url = usingLiveUrl ? liveOriginUrl : PUBLIC_URL;
+  try {
+    await navigator.clipboard.writeText(url);
+    e.target.textContent = 'Link copied ✓';
+    setTimeout(() => (e.target.textContent = 'Copy AR link'), 2200);
+  } catch {
+    prompt('Copy link:', url);
+  }
+});
+</script>
+</body>
+</html>
