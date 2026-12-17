@@ -57,7 +57,7 @@
     <p class="eyebrow">A COZY 2026 YEAR IN REVIEW</p>
     <h1 id="welcome-title">Happy New Year <span>2027</span></h1>
     <p class="from">With love from Dmitry, Yulia, Nicholas &amp; Michelle</p>
-    <p class="lead">Grow a warm fireplace right out of our card’s QR code, fly through our 2026 travels—from the Pacific Northwest &amp; Caribbean to France, Canada &amp; Italy—look up to catch snowflakes, and touch the screen to melt the frost.</p>
+    <p class="lead">Grow a sparkling holiday tree full of presents &amp; candlelights right out of our card’s QR code, rub away the frosted winter glass, and fly through our 2026 travels—from the Pacific Northwest &amp; Caribbean to France, Canada &amp; Italy.</p>
 
     <div class="mini-fan" aria-hidden="true">
       <img src="assets/photos/01-woodinville-dinner.webp" alt="">
@@ -69,7 +69,7 @@
       <button id="btn-room-ar" class="primary" type="button">
         <span class="spark" aria-hidden="true">✦</span> Around Your Room (360° AR)
       </button>
-      <button id="btn-qr-ar" class="secondary" type="button">✳ Anchor Fire to Card QR</button>
+      <button id="btn-qr-ar" class="secondary" type="button">✳ Grow Tree from Card QR</button>
       <button id="btn-3d" class="ghost" type="button">Cozy 3D Preview (no camera)</button>
     </div>
 
@@ -101,10 +101,15 @@
 
 <p id="status-pill" class="status-pill" role="status" aria-live="polite" hidden></p>
 
+<!-- Gentle prompt shown only while the screen is frosted over -->
+<div id="frost-prompt" class="frost-prompt" hidden aria-live="polite">
+  <span>❄ Rub the frosted screen to melt the ice</span>
+</div>
+
 <!-- Minimal QR alignment guide ONLY when waiting in QR-Anchor mode -->
 <div id="scan-guide" class="scan-guide" hidden>
   <div class="reticle qr-square" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <p>Point at the QR code on the 5×7 card<br><small>The cozy fireplace &amp; 3D photo pile will grow right out of the QR</small></p>
+  <p>Point at the QR code on the 5×7 card<br><small>The holiday tree, presents &amp; 3D photo pile will grow right out of the QR</small></p>
   <div class="scan-actions">
     <button id="btn-place-air" class="primary small" type="button">Switch to 360° Room AR</button>
     <button id="btn-switch-3d" class="chip" type="button">3D without camera</button>

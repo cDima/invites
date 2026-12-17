@@ -9,6 +9,12 @@ const $ = (id) => document.getElementById(id);
 const audio = new WinterAudio();
 const frostLens = new FrostLensOverlay($('frost-canvas'), {
   onMelt: () => audio.playMeltSpark(),
+  onCleared: () => {
+    $('frost-prompt').hidden = true;
+    audio.playBloom();
+    engine?.triggerFireworks();
+    setStatus('Frost melted! Swipe freely through our 2026 photo pile · Look UP for snow', 5200);
+  },
 });
 
 let engine = null;
@@ -146,8 +152,9 @@ function triggerFlurry() {
   audio.unlock();
   audio.playFlurry();
   engine?.triggerFlurry();
-  frostLens.triggerFrostWave(true);
-  setStatus('Frost & snow landed on your glass — rub to melt!', 3600);
+  frostLens.freezeWindow();
+  $('frost-prompt').hidden = false;
+  setStatus('Window frosted over! Rub with your finger to melt it forever', 3800);
 }
 
 async function ensureEngine() {
@@ -250,10 +257,11 @@ function activateQrAnchorMode() {
   mode = 'qr-ar';
   document.body.dataset.mode = 'qr-ar';
   engine.setMode('qr-ar');
-  frostLens.start();
+  frostLens.start(false);
+  $('frost-prompt').hidden = true;
   $('scan-guide').hidden = false;
   $('mode-badge').textContent = 'QR CARD ANCHOR · AR';
-  setStatus('Point at the QR code on the 5×7 card — the fire grows straight out of it!');
+  setStatus('Point at the QR code on the 5×7 card — the tree & presents grow right out of it!');
 
   qrAbort = new AbortController();
   let announcedLock = false;
@@ -266,7 +274,7 @@ function activateQrAnchorMode() {
         announcedLock = true;
         audio.playBloom();
         $('mode-badge').textContent = 'LOCKED TO QR · LIVE AR';
-        setStatus('Fireplace anchored to QR! Swipe to fly through 2026 memories', 4600);
+        setStatus('Holiday tree anchored to QR! Swipe to fly through 2026 memories', 4600);
       }
     },
     onLost: () => {
@@ -291,9 +299,10 @@ function activateRoom360Mode() {
   engine.setMode('room-ar');
   engine.startBloom();
   audio.playBloom();
-  frostLens.start();
+  frostLens.start(true);
+  $('frost-prompt').hidden = false;
   $('mode-badge').textContent = '360° ROOM AR · GYRO LOCK';
-  setStatus('Move your phone to look around · Look UP to catch snowflakes & rub to melt ice!', 5600);
+  setStatus('Rub the frosted screen to melt the ice & reveal the tree and memories!', 5600);
 }
 
 function activateVirtualMode(cameraFailed = false) {
@@ -304,12 +313,13 @@ function activateVirtualMode(cameraFailed = false) {
   engine.setMode('virtual');
   engine.startBloom();
   audio.playBloom();
-  frostLens.start();
+  frostLens.start(true);
+  $('frost-prompt').hidden = false;
   $('mode-badge').textContent = 'COZY 3D CELEBRATION';
   setStatus(
     cameraFailed
-      ? 'Camera unavailable — enjoying the cozy 3D photo pile & fireplace'
-      : 'Swipe to fly through the 3D photo pile · Rub frosty edges to melt ice!',
+      ? 'Camera unavailable — rub the frost to melt & reveal the 3D tree!'
+      : 'Rub the frosty glass to melt it away — then swipe through our 2026 memories!',
     5200
   );
 }
@@ -318,6 +328,7 @@ function exitToWelcome() {
   cancelAnimationFrame(rafId);
   stopCamera();
   frostLens.stop();
+  $('frost-prompt').hidden = true;
   closePhotoSheet();
   $('wish-toast').hidden = true;
   $('scan-guide').hidden = true;
@@ -441,7 +452,7 @@ window.__snowflakes = {
   triggerFlurry,
   triggerFireworks: () => engine?.triggerFireworks(),
   burstFireworksNow: () => engine?.burstFireworksNow(),
-  triggerFrostWave: (heavy) => frostLens.triggerFrostWave(heavy),
+  meltForever: () => frostLens.completeMeltForever(),
   meltAt: (x, y) => frostLens.meltAt(x, y, true),
   setBloom: (sec) => engine?.setBloomProgress(sec),
   get state() {
@@ -449,6 +460,8 @@ window.__snowflakes = {
       mode,
       loaded: !!engine,
       ready,
+      frozen: frostLens.isFrozen(),
+      meltedForever: frostLens.meltedForever,
       photoCount: CONFIG.photos.length,
       wishCount: CONFIG.snowflakeWishes.length,
       landedSnowflakes: frostLens.landedFlakes.length,

@@ -492,6 +492,9 @@ export class SnowflakeEngine {
     this.bloomRig.add(this.sparkBurst.points);
 
     this.hearth = new CozyHearthAndMagic();
+    // Place the lush Christmas tree full of presents & glowing candles grandly at center stage behind the front photo!
+    this.hearth.group.position.set(0, -0.14, -0.42);
+    this.hearth.group.scale.setScalar(1.16);
     this.bloomRig.add(this.hearth.group);
 
     this.fireworks = new NewYearFireworks({ maxParticles: 1200, crownSparks: 190 });
@@ -538,6 +541,7 @@ export class SnowflakeEngine {
 
     const dom = this.renderer.domElement;
     let dragging = false;
+    let rubbingFrost = false;
     let startX = 0;
     let startY = 0;
     let startTime = 0;
@@ -552,8 +556,9 @@ export class SnowflakeEngine {
       startY = lastY = e.clientY;
       startTime = performance.now();
       moved = 0;
-      this.pileTarget = null;
-      this.onPointerInteract(e.clientX, e.clientY, true);
+      // If screen frost is active, rubbing ONLY melts the ice and NEVER scrolls photos!
+      rubbingFrost = !!this.onPointerInteract(e.clientX, e.clientY, true);
+      if (!rubbingFrost) this.pileTarget = null;
     };
 
     this._onPointerMove = (e) => {
@@ -564,7 +569,9 @@ export class SnowflakeEngine {
       lastY = e.clientY;
       moved += Math.hypot(dx, dy);
 
-      this.onPointerInteract(e.clientX, e.clientY, false);
+      const consumedByFrost = !!this.onPointerInteract(e.clientX, e.clientY, false);
+      if (rubbingFrost || consumedByFrost) return;
+
       this.lastManualInteract = this.elapsed;
 
       // Horizontal swipe OR vertical swipe glides forward/back through the 3D photo pile!
@@ -582,6 +589,10 @@ export class SnowflakeEngine {
     this._onPointerUp = (e) => {
       if (!dragging) return;
       dragging = false;
+      if (rubbingFrost) {
+        rubbingFrost = false;
+        return;
+      }
       const dtMs = performance.now() - startTime;
       const totalDx = e.clientX - startX;
       const totalDy = e.clientY - startY;
@@ -1088,25 +1099,26 @@ export class SnowflakeEngine {
       const floatTilt = Math.sin(this.elapsed * 0.95 + node.phase) * 0.032;
 
       if (d >= 0) {
-        // Receding 3D depth pile floating gracefully above the cozy glowing fireplace flames!
+        // Receding 3D depth pile fanning organically around the glowing holiday tree & presents!
         const fanSide = Math.sin(d * 1.48);
-        x = fanSide * (0.44 + Math.min(d, 4) * 0.14) * Math.min(1, d * 1.25);
-        y = 0.24 + Math.sin(d * 1.15) * 0.1 - d * 0.015 + floatY;
-        z = 1.02 - d * 0.62;
-        rotY = -x * 0.24 + Math.sin(this.elapsed * 0.7 + node.phase) * 0.04;
-        rotZ = -fanSide * 0.055 * Math.min(1, d) + floatTilt;
-        scale = Math.max(0.35, 1.02 - d * 0.1);
+        const sideSpread = d < 0.35 ? 0.52 * d : 0.72 + Math.min(d, 4) * 0.16;
+        x = d < 0.05 ? 0 : fanSide * sideSpread;
+        y = 0.28 + Math.sin(d * 1.15) * 0.1 - d * 0.015 + floatY;
+        z = 1.08 - d * 0.58;
+        rotY = -x * 0.22 + Math.sin(this.elapsed * 0.7 + node.phase) * 0.04;
+        rotZ = -fanSide * 0.05 * Math.min(1, d) + floatTilt;
+        scale = Math.max(0.36, 0.96 - d * 0.09);
         opacity = d > 4.6 ? Math.max(0, 1 - (d - 4.6) / 1.8) : 1.0;
       } else {
         // Outgoing front photo gracefully swooping past the camera as you dive forward through the pile!
         const p = -d; // 0 -> 1.35
         const peelSide = node.index % 2 === 0 ? 1 : -1;
         x = peelSide * Math.pow(p, 1.3) * 1.45;
-        y = 0.24 + p * 0.22 + floatY;
-        z = 1.02 + p * 1.85;
+        y = 0.28 + p * 0.22 + floatY;
+        z = 1.08 + p * 1.85;
         rotY = -peelSide * p * 0.55;
         rotZ = -peelSide * p * 0.22;
-        scale = 1.02 + p * 0.18;
+        scale = 0.96 + p * 0.18;
         opacity = Math.max(0, 1 - p / 1.05);
       }
 
