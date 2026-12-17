@@ -68,11 +68,14 @@ try {
   await mob.evaluate(() => document.fonts.ready);
   await mob.screenshot({ path: join(outDir, 'welcome-mobile.png') });
 
-  // Launch 3D mode
+  // Launch 3D mode + trigger mid-burst New Year 2027 fireworks for inspection
   await mob.click('#btn-3d');
   await mob.waitForFunction(() => window.__snowflakes?.state.ready === true, { timeout: 15000 });
-  await mob.evaluate(() => window.__snowflakes.setBloom(5.5));
-  await new Promise((r) => setTimeout(r, 900));
+  await mob.evaluate(() => {
+    window.__snowflakes.setBloom(5.5);
+    window.__snowflakes.burstFireworksNow();
+  });
+  await new Promise((r) => setTimeout(r, 380));
   await mob.screenshot({ path: join(outDir, 'scene-mobile.png') });
 
   // Open photo sheet & step to next photo
@@ -100,12 +103,16 @@ try {
 
   await desk.click('#btn-3d');
   await desk.waitForFunction(() => window.__snowflakes?.state.ready === true, { timeout: 15000 });
-  await desk.evaluate(() => window.__snowflakes.setBloom(5.5));
-  await new Promise((r) => setTimeout(r, 900));
+  await desk.evaluate(() => {
+    window.__snowflakes.setBloom(5.5);
+    window.__snowflakes.burstFireworksNow();
+  });
+  await new Promise((r) => setTimeout(r, 360));
   await desk.screenshot({ path: join(outDir, 'scene-desktop.png') });
 
+  await desk.click('#btn-fireworks');
   await desk.click('#btn-flurry');
-  await new Promise((r) => setTimeout(r, 450));
+  await new Promise((r) => setTimeout(r, 950));
   await desk.screenshot({ path: join(outDir, 'flurry-desktop.png') });
 
   console.log('State:', JSON.stringify(mobState));

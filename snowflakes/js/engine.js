@@ -3,6 +3,7 @@ import { FontLoader } from '../vendor/text/FontLoader.js';
 import { TextGeometry } from '../vendor/text/TextGeometry.js';
 import { CONFIG } from './config.js';
 import { createCrystalSnowflake, createSnowfield, createSparkBurst } from './snowflakes.js';
+import { NewYearFireworks } from './fireworks.js';
 
 function easeOutCubic(x) {
   return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
@@ -261,9 +262,10 @@ function makeEngravedBaseHalo() {
 }
 
 export class SnowflakeEngine {
-  constructor(container, { onSelectItem, onProgress } = {}) {
+  constructor(container, { onSelectItem, onFireworkBurst, onProgress } = {}) {
     this.container = container;
     this.onSelectItem = onSelectItem || (() => {});
+    this.onFireworkBurst = onFireworkBurst || (() => {});
     this.onProgress = onProgress || (() => {});
 
     this.scene = new THREE.Scene();
@@ -306,12 +308,15 @@ export class SnowflakeEngine {
     this.flurryEnergy = 0;
     this.orbitAngle = 0;
     this.orbitVelocity = 0;
-    this.targetOrbitAngle = null;
+    this.cascadeOffset = 0;
+    this.cascadeVelocity = 0;
+    this.targetCascadeOffset = null;
     this.tiltX = 0;
     this.gyroOffsetX = 0;
     this.gyroOffsetY = 0;
     this.paused = false;
     this.disposed = false;
+    this.openingSalvoFired = false;
 
     // Matrix smoothing for MindAR card tracking
     this.hasPose = false;
@@ -330,6 +335,10 @@ export class SnowflakeEngine {
     this.pointer = new THREE.Vector2();
     this.sparkBurst = createSparkBurst(48);
     this.bloomRig.add(this.sparkBurst.points);
+
+    this.fireworks = new NewYearFireworks({ maxParticles: 960, crownSparks: 150 });
+    this.fireworks.onBurst = () => this.onFireworkBurst();
+    this.bloomRig.add(this.fireworks.group);
 
     this.iceMaterial = new THREE.MeshPhysicalMaterial({
       color: 0xdff2ff,
@@ -371,7 +380,7 @@ export class SnowflakeEngine {
       lastX = e.clientX;
       lastY = e.clientY;
       moved = 0;
-      this.targetOrbitAngle = null;
+      this.targetCascadeOffset = null;
     };
 
     this._onPointerMove = (e) => {
@@ -382,10 +391,14 @@ export class SnowflakeEngine {
       lastY = e.clientY;
       moved += Math.hypot(dx, dy);
 
-      this.orbitAngle += dx * 0.0068;
-      this.orbitVelocity = dx * 0.0055;
+      // Both horizontal swipe & vertical drag sweep the top-to-bottom flying photo cascade!
+      const flow = (dx * 0.00085) + (dy * 0.00125);
+      this.cascadeOffset += flow;
+      this.cascadeVelocity = flow * 0.72;
+      this.orbitAngle += dx * 0.0052;
+      this.orbitVelocity = dx * 0.0042;
       if (this.mode !== 'tracked') {
-        this.tiltX = THREE.MathUtils.clamp(this.tiltX + dy * 0.0032, -0.3, 0.42);
+        this.tiltX = THREE.MathUtils.clamp(this.tiltX + dy * 0.0016, -0.24, 0.34);
       }
     };
 
@@ -655,11 +668,23 @@ export class SnowflakeEngine {
   startBloom() {
     this.blooming = true;
     this.bloomElapsed = 0;
+    this.openingSalvoFired = false;
   }
 
   setBloomProgress(seconds) {
     this.blooming = true;
     this.bloomElapsed = Math.max(0, seconds);
+  }
+
+  triggerFireworks() {
+    this.fireworks?.launchSalvo();
+  }
+
+  burstFireworksNow() {
+    // Immediate festive 3-shell burst for instant delight & deterministic inspection
+    this.fireworks?.burstAt(-1.12, 1.36, -0.65);
+    this.fireworks?.burstAt(1.14, 1.44, -0.72);
+    this.fireworks?.burstAt(0.06, 1.62, -0.9);
   }
 
   applyCardPose(matrixArray, videoDims) {
@@ -696,13 +721,16 @@ export class SnowflakeEngine {
   }
 
   focusPhotoByIndex(index) {
-    const node = this.photoNodes[index];
-    if (!node) return;
-    const desired = -node.baseAngle;
-    const current = this.orbitAngle;
-    const diff = Math.atan2(Math.sin(desired - current), Math.cos(desired - current));
-    this.targetOrbitAngle = current + diff;
-    this.orbitVelocity = 0;
+    const total = this.photoNodes.length;
+    if (!total || index < 0 || index >= total) return;
+    // Bring this photo smoothly to center-front stage (u = 0.50 -> front-center eye level!)
+    const baseU = index / total;
+    const currentU = ((baseU + this.cascadeOffset) % 1 + 1) % 1;
+    let diff = 0.5 - currentU;
+    if (diff > 0.5) diff -= 1;
+    if (diff < -0.5) diff += 1;
+    this.targetCascadeOffset = this.cascadeOffset + diff;
+    this.cascadeVelocity = 0;
   }
 
   handleTap(clientX, clientY) {
@@ -712,7 +740,13 @@ export class SnowflakeEngine {
     this.raycaster.setFromCamera(this.pointer, this.camera);
 
     const hits = this.raycaster.intersectObjects(this.hitTargets, false);
-    if (!hits.length) return;
+    if (!hits.length) {
+      // Tapping open sky launches a celebratory New Year firework right toward that spot!
+      const tx = THREE.MathUtils.clamp(this.pointer.x * 1.45, -1.5, 1.5);
+      const ty = THREE.MathUtils.clamp(0.85 + this.pointer.y * 0.9, 0.65, 1.85);
+      this.fireworks?.launchRocket({ targetX: tx, targetY: ty, targetZ: -0.75 });
+      return;
+    }
     const { item, photoIndex, flakeIndex } = hits[0].object.userData;
     if (!item) return;
 
@@ -754,12 +788,24 @@ export class SnowflakeEngine {
     if (this.flurryEnergy > 0.001) this.flurryEnergy *= Math.exp(-safeDt * 0.72);
     else this.flurryEnergy = 0;
 
-    if (this.targetOrbitAngle != null) {
-      const delta = this.targetOrbitAngle - this.orbitAngle;
-      this.orbitAngle += delta * Math.min(1, safeDt * 6.2);
-      if (Math.abs(delta) < 0.004) this.targetOrbitAngle = null;
+    // Fire celebratory opening New Year 2027 firework salvo once the crown rises!
+    if (!this.openingSalvoFired && crownBloom > 0.72) {
+      this.openingSalvoFired = true;
+      this.fireworks?.launchSalvo();
+    }
+
+    if (this.targetCascadeOffset != null) {
+      const delta = this.targetCascadeOffset - this.cascadeOffset;
+      this.cascadeOffset += delta * Math.min(1, safeDt * 5.8);
+      if (Math.abs(delta) < 0.0008) this.targetCascadeOffset = null;
     } else if (!this.paused) {
-      this.orbitAngle += (0.11 + this.flurryEnergy * 0.34) * safeDt + this.orbitVelocity;
+      // Smooth continuous top-to-bottom flying stream (complete 13-photo cycle every ~28s)
+      this.cascadeOffset += (0.034 + this.flurryEnergy * 0.065) * safeDt + this.cascadeVelocity;
+      this.cascadeVelocity *= Math.exp(-safeDt * 3.8);
+    }
+
+    if (!this.paused) {
+      this.orbitAngle += (0.14 + this.flurryEnergy * 0.34) * safeDt + this.orbitVelocity;
       this.orbitVelocity *= Math.exp(-safeDt * 3.8);
     }
 
@@ -790,23 +836,42 @@ export class SnowflakeEngine {
       this.orbitRing.material.opacity = 0.36 * orbitBloom;
     }
 
-    // Main roaming ring of 13 family travel Polaroids
-    const photoRadius = 1.38 * orbitBloom;
+    // Dynamic top-to-bottom spiraling flight cascade of all 13 family travel Polaroids!
+    const photoTotal = Math.max(1, this.photoNodes.length);
     this.photoNodes.forEach((node) => {
-      const a = node.baseAngle + this.orbitAngle + (1 - orbitBloom) * 1.3;
-      const bob = Math.sin(this.elapsed * 1.1 + node.phase) * 0.065 * orbitBloom;
-      const y = THREE.MathUtils.lerp(0.02, node.yBase, orbitBloom) + bob;
+      // u cycles smoothly 0 (high starry sky) -> 0.5 (front center showcase) -> 1.0 (bottom snow-lit glow)
+      const rawU = node.index / photoTotal + this.cascadeOffset;
+      const u = ((rawU % 1) + 1) % 1;
 
-      node.group.position.set(Math.sin(a) * photoRadius, y, Math.cos(a) * photoRadius);
-      const frontness = (Math.cos(a) + 1) * 0.5;
-      const s = Math.max(0.001, orbitBloom * (0.76 + frontness * 0.28));
+      // Smooth fade/scale envelope at the top entry and bottom exit of the waterfall spiral
+      const enterEnv = THREE.MathUtils.smoothstep(u, 0.0, 0.13);
+      const exitEnv = 1 - THREE.MathUtils.smoothstep(u, 0.87, 1.0);
+      const env = enterEnv * exitEnv;
+
+      // Sweeping helical path descending top -> bottom with 2.2 dramatic spiral turns
+      // Anchored so u = 0.5 lands directly front-center (angle = 0 -> x = 0, z = +radius)!
+      const helixAngle = (u - 0.5) * Math.PI * 4.4;
+      const radius = (0.78 + 0.68 * Math.sin(u * Math.PI)) * orbitBloom;
+      const verticalY = THREE.MathUtils.lerp(1.42, -0.58, u);
+      const swoopBob = Math.sin(this.elapsed * 1.45 + node.phase) * 0.055 * orbitBloom;
+
+      const x = Math.sin(helixAngle) * radius;
+      const z = Math.cos(helixAngle) * radius;
+      const y = THREE.MathUtils.lerp(0.05, verticalY + swoopBob, orbitBloom);
+
+      node.group.position.set(x, y, z);
+
+      const frontness = (Math.cos(helixAngle) + 1) * 0.5;
+      const spotlight = Math.exp(-Math.pow((u - 0.5) * 4.2, 2)); // soft hero emphasis near mid-front
+      const s = Math.max(0.001, orbitBloom * env * (0.68 + frontness * 0.28 + spotlight * 0.16));
       node.group.scale.setScalar(s);
 
-      node.group.rotation.y = Math.sin(a) * 0.36;
-      node.group.rotation.z = Math.sin(this.elapsed * 0.85 + node.phase) * 0.04;
-      node.group.rotation.x = Math.cos(this.elapsed * 0.75 + node.phase) * 0.025;
+      // Graceful gliding bank & sway along the spiral trajectory while keeping photos readable
+      node.group.rotation.y = Math.sin(helixAngle) * 0.44;
+      node.group.rotation.z = -Math.cos(helixAngle) * 0.075 + Math.sin(this.elapsed * 1.1 + node.phase) * 0.04;
+      node.group.rotation.x = (u - 0.5) * -0.18 + Math.cos(this.elapsed * 0.9 + node.phase) * 0.03;
       if (node.glowMesh) {
-        node.glowMesh.material.opacity = 0.08 + frontness * 0.26;
+        node.glowMesh.material.opacity = env * (0.1 + frontness * 0.24 + spotlight * 0.18);
       }
     });
 
@@ -839,6 +904,7 @@ export class SnowflakeEngine {
       this.snowfield.uniforms.uLift.value = lift;
       this.snowfield.uniforms.uFlurry.value = this.flurryEnergy;
     }
+    this.fireworks?.update(safeDt, this.elapsed, crownBloom);
     this.sparkBurst.update(safeDt);
 
     this.renderer.render(this.scene, this.camera);
@@ -853,6 +919,7 @@ export class SnowflakeEngine {
     if (this.snowfield) {
       this.snowfield.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
     }
+    this.fireworks?.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   }
 
   dispose() {
@@ -863,6 +930,7 @@ export class SnowflakeEngine {
     window.removeEventListener('pointermove', this._onPointerMove);
     window.removeEventListener('pointerup', this._onPointerUp);
     this.snowfield?.dispose();
+    this.fireworks?.dispose();
     this.sparkBurst?.dispose();
     this.texturesToDispose.forEach((t) => t?.dispose());
     this.iceMaterial.dispose();

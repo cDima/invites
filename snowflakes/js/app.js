@@ -140,6 +140,7 @@ async function ensureEngine() {
   if (engine) return engine;
   engine = new SnowflakeEngine($('stage'), {
     onSelectItem,
+    onFireworkBurst: () => audio.playFireworkBurst(),
     onProgress: (p, label) => {
       $('load-fill').style.width = `${Math.round(p * 100)}%`;
       $('load-label').textContent = label;
@@ -253,7 +254,7 @@ async function launch(desiredMode) {
       setStatus(
         desiredMode === 'camera'
           ? 'Camera unavailable — enjoying the full 3D travel keepsake'
-          : 'Drag to spin our travels · Tap any photo or crystal snowflake',
+          : 'Drag to sweep the cascade · Tap sky for fireworks, tap photos to zoom',
         4800
       );
     }
@@ -314,6 +315,10 @@ $('btn-switch-3d').addEventListener('click', () => {
 });
 
 $('btn-flurry').addEventListener('click', triggerFlurry);
+$('btn-fireworks').addEventListener('click', () => {
+  audio.unlock();
+  engine?.triggerFireworks();
+});
 $('btn-gallery').addEventListener('click', () => {
   audio.unlock();
   if (CONFIG.photos.length) {
@@ -362,6 +367,8 @@ window.__snowflakes = {
   openPhoto: (idx) => openPhotoSheet(idx ?? 0),
   closePhoto: closePhotoSheet,
   triggerFlurry,
+  triggerFireworks: () => engine?.triggerFireworks(),
+  burstFireworksNow: () => engine?.burstFireworksNow(),
   setBloom: (sec) => engine?.setBloomProgress(sec),
   get state() {
     return {

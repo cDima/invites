@@ -82,6 +82,41 @@ export class WinterAudio {
     cascade.forEach((f, i) => this.bell(f, i * 0.055, 1.1, 0.11));
   }
 
+  playFireworkBurst() {
+    if (!this.ctx || this.muted) return;
+    const t0 = this.ctx.currentTime;
+
+    // Soft distant celebratory pop + sparkling high shimmer
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.55);
+    const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.exp(-i / (this.ctx.sampleRate * 0.14));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1100, t0);
+    filter.frequency.exponentialRampToValueAtTime(320, t0 + 0.45);
+    filter.Q.value = 0.8;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.24, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.52);
+
+    noise.connect(filter);
+    filter.connect(g);
+    g.connect(this.master);
+    noise.start(t0);
+
+    // Shimmering champagne bell glints trailing the burst
+    [1318.51, 1567.98, 2093.0].forEach((f, i) => this.bell(f, 0.06 + i * 0.065, 0.85, 0.055));
+  }
+
   dispose() {
     try {
       this.ctx?.close();
